@@ -36,6 +36,15 @@ async function main() {
   const d2 = await def(h2.userId), d3 = await def(h3.userId);
   ok(d3.def > d2.def, `defesa em combate sobe com a 3ª peça (${d2.def} → ${d3.def})`);
 
+  // ── Conjuntos de classe (5 peças): o bônus de 5 substitui o de 3 ──
+  const cs = SET_BY_ID.classe_leao_rubro;
+  const k4 = await makeHero({ race: "humano", level: 12, gear: cs.pieces.slice(0, 4) });
+  const k5 = await makeHero({ race: "humano", level: 12, gear: cs.pieces });
+  const same = (a: object, b?: object) => JSON.stringify(a) === JSON.stringify(b);
+  const q4 = (await loadPlayer(admin, k4.userId))!, q5 = (await loadPlayer(admin, k5.userId))!;
+  ok(q4.gear.some((g) => same(g, cs.bonus[3])) && !q4.gear.some((g) => same(g, cs.bonus[5])), `4 peças de "${cs.name}": bônus de 3 peças`);
+  ok(q5.gear.some((g) => same(g, cs.bonus[5])) && !q5.gear.some((g) => same(g, cs.bonus[3])), `5 peças de "${cs.name}": bônus completo ${JSON.stringify(cs.bonus[5])} (o de 3 não soma junto)`);
+
   // ── Encomendas do Colecionador ──
   const day = new Date().toISOString().slice(0, 10);
   const c = await makeHero({ race: "elfo", level: 12, gold: 0 });

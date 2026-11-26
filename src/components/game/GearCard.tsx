@@ -12,6 +12,7 @@ import { RARITY_LABEL, RARITY_STYLE } from "./api";
 import { ItemTags, SLOT_LABEL, statText } from "./Inventory";
 import { viewItem } from "./gearView";
 import { SET_OF_ITEM, activeSets } from "@/lib/game/sets";
+import { CLASS_SET_STYLE } from "@/lib/game/classSets";
 
 // ── Filtros ─────────────────────────────────────────────────────────
 export type GearFilter = { slot: Slot | "all"; rarity: ItemDef["rarity"] | "all"; mine: boolean };
@@ -143,7 +144,8 @@ export function SetTag({ itemId, state }: { itemId: string; state: PlayerState }
   return (
     <div className="mt-1 rounded bg-indigo-950/60 px-1.5 py-1 text-[10px] leading-snug ring-1 ring-indigo-400/30" title={set.pieces.map((p) => t(ITEM_BY_ID[p]?.name ?? p)).join(" · ")}>
       <p className="font-semibold text-indigo-200">🧩 {t(set.name)} <span className="text-indigo-300/70">({n}/{set.pieces.length})</span></p>
-      {([2, 3] as const).map((k) => set.bonus[k] && (
+      {CLASS_SET_STYLE[set.id] && <p className="text-indigo-300/80">{t("Estilo:")} {t(CLASS_SET_STYLE[set.id])}</p>}
+      {([2, 3, 5] as const).map((k) => set.bonus[k] && (
         <p key={k} className={n >= k ? "text-emerald-300" : "text-white/40"}>{n >= k ? "✓" : "○"} {t("{n} peças:", { n: k })} {statText(t, set.bonus[k]!)}</p>
       ))}
     </div>

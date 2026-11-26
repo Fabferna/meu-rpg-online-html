@@ -5,6 +5,7 @@ import type { GameCtx } from "./GameApp";
 import { ITEMS, ITEM_BY_ID, MAX_UPGRADE, SLOTS } from "@/lib/game/items";
 import type { InventoryEntry } from "@/lib/game/state";
 import Forge from "./Forge";
+import { BuyConfirm, buyWarnings, hasWarnings, type BuyWarnings } from "./BuyConfirm";
 import { FilterBar, GearCard, NO_FILTER, Sources, passes, type GearFilter } from "./GearCard";
 import { post } from "./api";
 import { Panel } from "./ui";
@@ -20,6 +21,8 @@ export default function Smithy({ ctx }: { ctx: GameCtx }) {
   const [filter, setFilter] = useState<GearFilter>(NO_FILTER);
   const [busy, setBusy] = useState(false);
   const [forging, setForging] = useState<InventoryEntry | null>(null);
+  // Compra de item de outro nível/classe: pede confirmação antes.
+  const [confirm, setConfirm] = useState<{ id: string; warnings: BuyWarnings } | null>(null);
   const items = ctx.state.inventory;
   const race = ctx.state.character.race;
   const level = ctx.state.character.level;
@@ -43,15 +46,24 @@ export default function Smithy({ ctx }: { ctx: GameCtx }) {
       ctx.toast((e as Error).message, "error");
     } finally {
       setBusy(false);
+      setConfirm(null);
     }
+  }
+
+  /** Item fora do nível ou da classe: mostra o aviso; senão compra direto. */
+  function askBuy(id: string) {
+    const d = ITEM_BY_ID[id];
+    const warnings = buyWarnings(t, d, race, level);
+    if (hasWarnings(warnings)) setConfirm({ id, warnings });
+    else void buy(d.id, d.name);
   }
 
   const buyBtn = (id: string) => {
     const d = ITEM_BY_ID[id];
     const locked = level < (d.minLevel ?? 1);
     return (
-      <button disabled={busy || locked || ctx.state.wallet.gold < d.buy!} onClick={() => buy(d.id, d.name)} className="btn-gold mt-2 min-h-11 w-full !py-1.5 text-xs">
-        {locked ? t("Requer nível {n}", { n: d.minLevel ?? 1 }) : `🪙 ${d.buy!.toLocaleString(t.locale)}`}
+      <button disabled={busy || ctx.state.wallet.gold < d.buy!} onClick={() => askBuy(d.id)} className="btn-gold mt-2 min-h-11 w-full !py-1.5 text-xs">
+        {locked ? `🔒 ${t("Nv. {n}", { n: d.minLevel ?? 1 })} · ` : ""}🪙 {d.buy!.toLocaleString(t.locale)}
       </button>
     );
   };
@@ -117,6 +129,9 @@ export default function Smithy({ ctx }: { ctx: GameCtx }) {
         </>
       )}
       <Forge ctx={ctx} item={forging} onClose={() => setForging(null)} />
+      <BuyConfirm item={confirm ? ITEM_BY_ID[confirm.id] : null} warnings={confirm?.warnings ?? null} busy={busy}
+        price={confirm ? `🪙 ${ITEM_BY_ID[confirm.id].buy!.toLocaleString(t.locale)}` : ""}
+        onConfirm={() => confirm && buy(confirm.id, ITEM_BY_ID[confirm.id].name)} onClose={() => setConfirm(null)} />
     </div>
   );
 }

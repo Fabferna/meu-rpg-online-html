@@ -3,6 +3,7 @@
 // a tela usa as mesmas funções para mostrar o progresso e a comparação ▲/▼.
 // Cada item pertence a no máximo UM conjunto. O bônus não depende de aprimoramento nem de afinidade.
 import type { ItemBonus } from "./gear";
+import { CLASS_SETS } from "./classSets";
 
 export type GearSet = {
   id: string;
@@ -10,10 +11,10 @@ export type GearSet = {
   /** Peças do conjunto (ids de items.ts). */
   pieces: string[];
   /**
-   * Bônus com 2 e com 3 peças (o de 3 substitui o de 2, não soma).
-   * Conjunto de 2 peças (dupla arma + acessório) só tem o bônus de 2.
+   * Bônus com 2, 3 e 5 peças (o maior ativo substitui os menores, não soma).
+   * Conjunto de 2 peças (dupla arma + acessório) só tem o bônus de 2; os conjuntos de classe têm 5 peças.
    */
-  bonus: { 2: ItemBonus; 3?: ItemBonus };
+  bonus: { 2: ItemBonus; 3?: ItemBonus; 5?: ItemBonus };
 };
 
 export const GEAR_SETS: GearSet[] = [
@@ -117,6 +118,8 @@ export const GEAR_SETS: GearSet[] = [
   { id: "relic_nucleo", name: "Relíquias do Núcleo", pieces: ["martelo_nucleo_ardente", "runa_coracao_ferro"], bonus: { 2: { con: 6, def: 4, str: 4 } } },
   { id: "relic_devorador", name: "Relíquias do Devorador", pieces: ["machado_devorador_mundos", "presa_leviata"], bonus: { 2: { str: 6, atk: 5, con: 3 } } },
   { id: "relic_abismo", name: "Relíquias do Abismo", pieces: ["cajado_abismo_estelar", "olho_firmamento"], bonus: { 2: { intel: 7, def: 2, con: 3 } } },
+  // Conjuntos de classe (classSets.ts): arma + elmo + armadura + botas + acessório, bônus com 2, 3 e 5 peças.
+  ...CLASS_SETS,
 ];
 
 export const SET_BY_ID = Object.fromEntries(GEAR_SETS.map((s) => [s.id, s]));
@@ -130,7 +133,7 @@ export function activeSets(equippedIds: string[]): ActiveSet[] {
   const ids = new Set(equippedIds);
   return GEAR_SETS.map((set) => {
     const count = set.pieces.filter((p) => ids.has(p)).length;
-    const bonus = (count >= 3 ? set.bonus[3] : null) ?? (count >= 2 ? set.bonus[2] : null);
+    const bonus = (count >= 5 ? set.bonus[5] : null) ?? (count >= 3 ? set.bonus[3] : null) ?? (count >= 2 ? set.bonus[2] : null);
     return { set, count, bonus };
   }).filter((a) => a.count > 0);
 }
