@@ -4,6 +4,7 @@
 import * as sellMany from "../../src/app/api/smith/sell-many/route";
 import * as sell from "../../src/app/api/smith/sell/route";
 import * as smithBuy from "../../src/app/api/smith/buy/route";
+import * as equip from "../../src/app/api/inventory/equip/route";
 import * as shopBuy from "../../src/app/api/shop/buy/route";
 import * as refill from "../../src/app/api/shop/refill-energy/route";
 import { call, makeHero } from "./helpers";
@@ -53,8 +54,12 @@ async function main() {
 
   // ── Ferreiro: nível, bolsa cheia, extrato ──
   const b = await makeHero({ race: "anao", level: 10, gold: 50000 });
+  // Acima do nível: a compra é permitida (a tela pede confirmação), mas equipar continua bloqueado.
   const r6 = await call(smithBuy, b.userId, { itemId: "espada_capitao" });
-  ok(r6.status === 403 && r6.json.error === "level_too_low", "Ferreiro: item acima do nível é recusado");
+  ok(r6.status === 200 && (await invIds(b.userId, "espada_capitao")).length === 1, "Ferreiro: item acima do nível pode ser comprado (com aviso na tela)");
+  const [capId] = await invIds(b.userId, "espada_capitao");
+  const r6b = await call(equip, b.userId, { inventoryId: capId });
+  ok(r6b.status === 403 && r6b.json.error === "level_too_low", "…mas não dá para equipar antes do nível mínimo");
   const r7 = await call(smithBuy, b.userId, { itemId: "martelo_guerra" });
   const l7 = await ledger(b.userId, "smith:buy:martelo_guerra");
   ok(r7.status === 200 && l7.length === 1 && Number(l7[0].delta) === -ITEM_BY_ID.martelo_guerra.buy!, `Ferreiro: comprou o Martelo de Guerra (novo) por ${ITEM_BY_ID.martelo_guerra.buy} e registrou no extrato`);

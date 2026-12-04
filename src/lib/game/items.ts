@@ -2,6 +2,7 @@
 // 5 espaços de equipamento; itens com afinidade de raça dão +20%; nível mínimo vale para equipar.
 // Armas têm tipo (escala com um atributo) e peças de elmo/armadura/botas têm peso: ver gear.ts.
 import type { WeaponType, Weight } from "./gear";
+import { CLASS_SET_ITEMS } from "./classSets";
 
 export type Slot = "weapon" | "armor" | "helmet" | "boots" | "accessory";
 export const SLOTS: Slot[] = ["weapon", "helmet", "armor", "boots", "accessory"];
@@ -256,6 +257,8 @@ export const ITEMS: ItemDef[] = [
   { id: "pingente_do_guardiao", name: "Pingente do Guardião", rarity: "rare", slot: "accessory", stats: { con: 6, def: 2 }, image: TI("pingente_do_guardiao"), buy: 2620, minLevel: 15, sell: 870, affinity: ["anao"] },
   { id: "amuleto_da_montanha", name: "Amuleto da Montanha", rarity: "epic", slot: "accessory", stats: { con: 8, def: 4 }, image: TI("amuleto_da_montanha"), minLevel: 23, sell: 1910, affinity: ["anao"] },
   { id: "coracao_do_colosso", name: "Coração do Colosso", rarity: "legendary", slot: "accessory", stats: { con: 13, def: 6 }, image: TI("coracao_do_colosso"), minLevel: 38, sell: 4650, affinity: ["anao"] },
+  // Conjuntos de classe (classSets.ts): 2 estilos por raça em 3 níveis (12, 22 e 32), 5 peças cada.
+  ...CLASS_SET_ITEMS,
 ];
 
 /** Atributos efetivos do item para uma raça (afinidade = +20%). */
