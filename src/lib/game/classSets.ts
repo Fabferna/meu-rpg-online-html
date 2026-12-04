@@ -3,7 +3,7 @@
 // As duas linhas do mesmo nível têm o MESMO poder total, só que distribuído em atributos diferentes
 // (ex.: humano ofensivo × humano defensivo), para o jogador escolher o estilo e não só "o mais forte".
 // Tudo é gerado a partir de modelos do nível 12 (×1,65 no nível 22 e ×2,35 no nível 32).
-// Artes: feitas no Canva (public/assets/items/sets/<id>.webp).
+// Artes: geradas no Canva (public/assets/items/sets/<id>-v2.webp; o sufixo -v2 força recarregar o cache).
 import type { RaceId } from "./data";
 import type { ItemBonus, WeaponType, Weight } from "./gear";
 
@@ -179,7 +179,7 @@ function build() {
         const id = `${noun.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, "_")}_${themeId}`;
         const weaponBonus = slot === "weapon" || slot === "accessory" ? 1.1 : 1;
         items.push({
-          id, name, rarity: tier.rarity, slot, stats: scale(line.base[slot], tier.mult), image: `/assets/items/sets/${id}.webp`,
+          id, name, rarity: tier.rarity, slot, stats: scale(line.base[slot], tier.mult), image: `/assets/items/sets/${id}-v2.webp`,
           buy: Math.round((tier.buy * weaponBonus) / 10) * 10, minLevel: tier.level, sell: Math.round((tier.sell * weaponBonus) / 10) * 10,
           affinity: [line.race],
           ...(slot === "weapon" ? { weapon: line.weapon } : {}),
