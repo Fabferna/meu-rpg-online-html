@@ -5152,3 +5152,12 @@ insert into public.items (id, name, kind, rarity, data) values
   ('botas_leviata_celeste', 'Botas do Leviatã Celeste', 'armor', 'legendary', '{"slot":"boots","def":7,"con":2,"image":"/assets/items/sets/botas_leviata_celeste.webp"}'),
   ('talisma_leviata_celeste', 'Talismã do Leviatã Celeste', 'accessory', 'legendary', '{"slot":"accessory","intel":7,"con":7,"def":5,"image":"/assets/items/sets/talisma_leviata_celeste.webp"}')
 on conflict (id) do update set name = excluded.name, kind = excluded.kind, rarity = excluded.rarity, data = excluded.data;
+
+-- >>> 0048_class_sets_art_v2.sql
+-- 0048: nova arte dos 150 itens de conjunto de classe (0047).
+-- Só troca data.image para /assets/items/sets/<id>-v2.webp (o sufixo novo fura o cache
+-- do navegador/CDN). Stats, preços, nomes e ids continuam iguais.
+-- Idempotente: só altera linhas que ainda apontam para o arquivo antigo.
+update public.items
+   set data = jsonb_set(data, '{image}', to_jsonb('/assets/items/sets/' || id || '-v2.webp'))
+ where data->>'image' = '/assets/items/sets/' || id || '.webp';
