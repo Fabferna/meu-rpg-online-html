@@ -24,6 +24,10 @@ export default function ChatBox({ channel, ctx, onIncoming, onName }: { channel:
   const lastId = useRef(0);
   const firstLoad = useRef(true);
   const [below, setBelow] = useState(0); // mensagens novas abaixo enquanto o jogador lê as antigas
+  // Espelho de `below` para o efeito de rolagem: chamar setBelow(0) quando já é 0 ainda agenda
+  // um render, e junto com o efeito abaixo isso podia entrar em loop ("Maximum update depth").
+  const belowRef = useRef(0);
+  belowRef.current = below;
   const guildId = ctx.state.guild?.id;
   const dbChannel = channel === "global" || channel.startsWith("dm:") ? channel : guildId ? `guild:${guildId}` : null;
 
@@ -32,6 +36,7 @@ export default function ChatBox({ channel, ctx, onIncoming, onName }: { channel:
     setMsgs((cur) => {
       const seen = new Set(cur.map((m) => m.id));
       const fresh = incoming.filter((m) => !seen.has(m.id));
+      if (!fresh.length) return cur; // nada novo: mantém a mesma lista (evita re-render à toa)
       if (notify) fresh.forEach((m) => onIncoming?.(m));
       return [...cur, ...fresh].sort((a, b) => a.id - b.id).slice(-100);
     });
@@ -77,7 +82,7 @@ export default function ChatBox({ channel, ctx, onIncoming, onName }: { channel:
     if (firstLoad.current || atEnd) {
       requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
       firstLoad.current = false;
-      setBelow(0);
+      if (belowRef.current !== 0) setBelow(0);
     } else if (msgs.length > prevLen.current) {
       setBelow((n) => n + (msgs.length - prevLen.current));
     }
