@@ -33,7 +33,8 @@ export function Bar({ label, value, max, color, hint, inside }: { label?: string
           transition={reduce ? { duration: 0 } : { duration: 0.6, delay: 0.35, ease: "easeOut" }} />
         <motion.div className={`relative h-full overflow-hidden ${color}`} initial={false} animate={{ width: `${pct}%` }}
           transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 140, damping: 22 }}>
-          {!reduce && pct > 0 && <span className="bar-shine pointer-events-none absolute inset-0" aria-hidden />}
+          {/* Sempre no HTML (servidor e navegador iguais, sem erro de hidratação); o CSS esconde com "menos movimento". */}
+          {pct > 0 && <span className="bar-shine pointer-events-none absolute inset-0" aria-hidden />}
           {!reduce && glow > 0 && (
             <motion.span key={glow} className="pointer-events-none absolute inset-0 bg-white" aria-hidden
               initial={{ opacity: 0.45 }} animate={{ opacity: 0 }} transition={{ duration: 0.7 }} />
