@@ -10,6 +10,9 @@ import { fmtTime, post } from "./api";
 import { Bar, Panel } from "./ui";
 import { play } from "./sfx";
 import { useT } from "@/lib/i18n/client";
+import { BOSS_FX, preloadFx, strikeFx } from "./fx/fxMap";
+import { FxSprite } from "./fx/FxSprite";
+import { useBattleFx } from "./fx/useBattleFx";
 
 type BossView = {
   week: string; boss: { id: string; name: string; image: string; lore: string }; hp: number; maxHp: number; defeated: boolean;
@@ -24,6 +27,8 @@ export default function GuildBoss({ ctx }: { ctx: GameCtx }) {
   const [busy, setBusy] = useState(false);
   const [hits, setHits] = useState<Hit[]>([]);
   const [shake, setShake] = useState(0);
+  const bfx = useBattleFx();
+  useEffect(() => { preloadFx(BOSS_FX); }, []);
 
   const load = useCallback(async () => {
     const r = await fetch("/api/guild-boss", { cache: "no-store" });
@@ -37,12 +42,12 @@ export default function GuildBoss({ ctx }: { ctx: GameCtx }) {
       const r = await post<{ dealt: number; defeated: boolean; hits: Hit[] }>("/api/guild-boss/attack");
       setHits([]);
       r.hits.forEach((h, i) => setTimeout(() => {
-        setHits((cur) => [...cur, h]); setShake((n) => n + 1);
+        setHits((cur) => [...cur, h]); setShake((n) => n + 1); bfx.play([{ target: "enemy", sprite: strikeFx(h), shake: !h.miss }]);
         play(h.miss ? "miss" : h.crit ? "crit" : h.skill ? "skill" : "hit");
       }, i * 260));
       setTimeout(async () => {
         ctx.toast(r.defeated ? t("👑 O CHEFE CAIU! Resgate sua recompensa.") : t("Você causou {n} de dano!", { n: r.dealt.toLocaleString(t.locale) }), r.defeated ? "reward" : "ok");
-        if (r.defeated) play("victory");
+        if (r.defeated) { play("victory"); bfx.play([{ target: "enemy", sprite: "ko" }]); }
         await Promise.all([load(), ctx.refresh()]);
       }, r.hits.length * 260 + 300);
     } catch (e) {
@@ -81,11 +86,12 @@ export default function GuildBoss({ ctx }: { ctx: GameCtx }) {
       )}
 
       <Panel className="overflow-hidden">
-        <motion.div key={shake} animate={shake ? { x: [0, -10, 10, -5, 5, 0] } : {}} transition={{ duration: 0.25 }} className="relative aspect-[21/9] max-h-80 w-full bg-black">
+        <div ref={bfx.enemyRef} className="relative aspect-[21/9] max-h-80 w-full bg-black">
           <Image src={b.boss.image} alt={t(b.boss.name)} fill sizes="1100px" className={`object-cover ${b.defeated ? "grayscale" : ""}`} priority />
           <div className="absolute inset-0 bg-gradient-to-t from-panel via-transparent to-black/30" />
           <div className="absolute left-4 top-4 rounded bg-ember px-2 py-0.5 text-xs font-bold">{t("CHEFE DA GUILDA · SEMANAL")}</div>
           <div className="absolute right-4 top-4 rounded bg-black/60 px-2 py-0.5 text-xs">{t("Termina em {tempo}", { tempo: fmtTime(secondsToWeekEnd()) })}</div>
+          {bfx.sprites.map((x) => <FxSprite key={x.key} id={x.id} scale={x.scale} />)}
           <div className="pointer-events-none absolute inset-0 grid place-items-center">
             <AnimatePresence>
               {hits.map((h, i) => (
@@ -97,7 +103,7 @@ export default function GuildBoss({ ctx }: { ctx: GameCtx }) {
             </AnimatePresence>
           </div>
           {b.defeated && <div className="absolute inset-0 grid place-items-center"><p className="font-display text-5xl font-black text-gold drop-shadow-[0_0_20px_#000]">{t("DERROTADO!")}</p></div>}
-        </motion.div>
+        </div>
         <div className="space-y-3 p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-display text-2xl">{t(b.boss.name)}</h2>

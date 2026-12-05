@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { skillCost } from "@/lib/game/resources";
 import { ELEMENT_INFO, matchup, type Element } from "@/lib/game/elements";
 import Image from "next/image";
-import { AnimatePresence, motion, useAnimate } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import type { GameCtx } from "./GameApp";
 import { PET_ABILITY, PET_BY_ID } from "@/lib/game/pets";
 import type { BattleState, LogEntry, PlayerAction } from "@/lib/game/combat";
@@ -21,9 +21,12 @@ import { post, RARITY_LABEL, RARITY_STYLE } from "./api";
 import { play } from "./sfx";
 import { Bar, Panel } from "./ui";
 import { useT } from "@/lib/i18n/client";
+import { battleFxIds, fxFor, preloadFx } from "./fx/fxMap";
+import { FxSprite } from "./fx/FxSprite";
+import { FxToggle } from "./fx/FxToggle";
+import { useBattleFx, type FxCue, type FxFloat, type FxSpriteOn } from "./fx/useBattleFx";
 
 type Result = { outcome: "won" | "lost"; state: BattleState };
-type Float = { id: number; side: "player" | "enemy"; text: string; color: string };
 
 export default function Battle({ ctx }: { ctx: GameCtx }) {
   const t = useT();
@@ -31,10 +34,16 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
   const [battle, setBattle] = useState<BattleState | null>(state.battle?.state ?? null);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
-  const [floats, setFloats] = useState<Float[]>([]);
-  const [enemyRef, animateEnemy] = useAnimate();
   const [mode, setMode] = useState<"hunt" | "dungeon">("hunt");
-  const [playerRef, animatePlayer] = useAnimate();
+  const bfx = useBattleFx();
+  const enemyElement = battle ? ENEMY_BY_ID[battle.enemyId]?.element ?? null : null;
+  const fxCtx = { enemyElement, race: state.character.race, petId: state.pet?.petId ?? null };
+  const loadoutKey = state.character.loadout.eq.join(",");
+  // Pré-carrega os efeitos desta luta (raça, habilidades equipadas, elemento do inimigo).
+  useEffect(() => {
+    if (battle) preloadFx(battleFxIds(loadoutKey.split(","), fxCtx));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [battle?.enemyId, loadoutKey, enemyElement, fxCtx.petId]);
 
   async function start(enemyId: string | null) {
     setBusy(true);
@@ -52,33 +61,33 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
     }
   }
 
-  function showFloats(entries: LogEntry[]) {
-    const fl: Float[] = entries.map((l, i) => {
+  function showFloats(entries: LogEntry[], after?: BattleState): number {
+    const cues: FxCue[] = entries.map((l) => {
       const target = l.target ?? (l.action === "defend" || l.action === "potion" || ((l.action === "racial" || l.action === "skill" || l.action === "pet") && l.heal && !l.dmg) ? l.actor : l.actor === "player" ? "enemy" : "player");
       const text = l.action === "pet" ? (l.dmg ? `🐾 -${l.dmg}` : `🐾 +${l.heal ?? 0}`) : l.action === "stunned" ? t("Atordoado!") : l.miss ? t("Esquivou!") : l.heal ? `+${l.heal}` : l.action === "poison" ? `☠️ -${l.dmg}` : `${l.crit ? `${t("CRÍTICO")} ` : ""}-${l.dmg}`;
       const color = l.action === "pet" ? (l.dmg ? "text-orange-300" : "text-emerald-300") : l.action === "poison" ? "text-lime-300" : l.action === "stunned" ? "text-sky-300" : l.heal ? "text-emerald-300" : l.crit ? "text-amber-300 text-3xl" : l.miss ? "text-white/70" : "text-red-400";
-      return { id: Date.now() + i, side: target, text, color };
+      // Investida só para quem golpeia o outro lado (não para veneno, atordoamento, poção, defesa ou cura própria).
+      const strikes = target !== l.actor && l.action !== "poison" && l.action !== "stunned" && l.action !== "pet";
+      return {
+        target, actor: strikes ? l.actor : undefined, sprite: fxFor(l, fxCtx), float: { text, color },
+        shake: !!l.dmg && !l.miss && l.action !== "poison",
+        onImpact: () => {
+          if (l.action === "stunned") play("miss");
+          else if (l.action === "poison") play("hurt");
+          else if (l.action === "pet") play(l.dmg ? "hit" : "heal");
+          else if (l.action === "racial") play(l.heal ? "defend" : "skill");
+          else if (l.action === "defend") play("defend");
+          else if (l.action === "potion") play("heal");
+          else if (l.miss) play("miss");
+          else if (l.actor === "player") play(l.action === "skill" ? "skill" : l.crit ? "crit" : "hit");
+          else play(l.crit ? "crit" : "hurt");
+        },
+      };
     });
-    setFloats((f) => [...f, ...fl]);
-    setTimeout(() => setFloats((f) => f.filter((x) => !fl.includes(x))), 1200);
-    entries.forEach((l, i) => setTimeout(() => {
-      if (l.action === "stunned") play("miss");
-      else if (l.action === "poison") play("hurt");
-      else if (l.action === "pet") play(l.dmg ? "hit" : "heal");
-      else if (l.action === "racial") play(l.heal ? "defend" : "skill");
-      else if (l.action === "defend") play("defend");
-      else if (l.action === "potion") play("heal");
-      else if (l.miss) play("miss");
-      else if (l.actor === "player") play(l.action === "skill" ? "skill" : l.crit ? "crit" : "hit");
-      else play(l.crit ? "crit" : "hurt");
-    }, i * 260));
-    for (const l of entries) {
-      if (l.dmg && !l.miss && l.action !== "poison") {
-        const ref = l.actor === "player" ? enemyRef : playerRef;
-        const anim = l.actor === "player" ? animateEnemy : animatePlayer;
-        if (ref.current) anim(ref.current, { x: [0, -10, 10, -6, 6, 0] }, { duration: 0.35 });
-      }
-    }
+    // Quem caiu neste turno vira pó (só visual; o resultado já veio do servidor).
+    if (after && after.enemy.hp <= 0) cues.push({ target: "enemy", sprite: "ko" });
+    if (after && after.player.hp <= 0) cues.push({ target: "player", sprite: "ko" });
+    return bfx.play(cues);
   }
 
   async function act(action: PlayerAction) {
@@ -94,13 +103,13 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
         ctx.refresh();
         return;
       }
-      showFloats(res.state.log.filter((l) => l.turn === res.state.turn));
+      const fxMs = showFloats(res.state.log.filter((l) => l.turn === res.state.turn), res.state);
       setBattle(res.state);
       if (res.outcome !== "active") {
         setTimeout(() => {
           setResult({ outcome: res.outcome as "won" | "lost", state: res.state });
           play(res.outcome === "won" ? "victory" : "defeat");
-        }, 600);
+        }, Math.max(600, fxMs + 150));
         await ctx.refresh();
       } else if (action === "potion") {
         await ctx.refresh();
@@ -190,7 +199,12 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
                 </div>
               </div>
             )}
-            {r.levelUps > 0 && <p className="font-display text-xl text-arcane">{t("⭐ Subiu de nível!")}</p>}
+            {r.levelUps > 0 && (
+              <div className="relative">
+                {bfx.speed !== "off" && <span className="pointer-events-none absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2"><FxSprite id="levelup" /></span>}
+                <p className="relative font-display text-xl text-arcane">{t("⭐ Subiu de nível!")}</p>
+              </div>
+            )}
           </div>
         ) : (
           <p className="mt-4 text-white/60">{t("Recupere sua vida e tente novamente.")}</p>
@@ -220,11 +234,11 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
           </div>
         )}
         <div className="grid grid-cols-2 gap-3 sm:gap-6">
-          <Fighter refEl={playerRef} name={state.character.name} image={state.character.portrait} hp={battle.player.hp} max={battle.player.maxHp} floats={floats.filter((f) => f.side === "player")}
+          <Fighter refEl={bfx.playerRef} name={state.character.name} image={state.character.portrait} hp={battle.player.hp} max={battle.player.maxHp} floats={bfx.floats.filter((f) => f.side === "player")} sprites={bfx.sprites.filter((f) => f.side === "player")}
             mp={battle.player.mp} maxMp={battle.player.maxMp} sp={battle.player.sp} maxSp={battle.player.maxSp}
             pet={petDef && state.pet ? { name: petDef.name, image: petDef.image, level: state.pet.level, ability: PET_ABILITY[petDef.id]?.name, acted: petActed, turn: battle.turn } : undefined}
             badges={[fx.pPoison ? `☠️ ${t("Veneno")} ${fx.pPoison}` : "", fx.pStun ? `💫 ${t("Atordoado")}` : "", fx.pStone ? `🪨 ${t("Pele de Pedra")} ${fx.pStone}` : ""]} />
-          <Fighter refEl={enemyRef} name={battle.lvl ? `${t(battle.enemy.name)} · ${t("Nv. {n}", { n: battle.lvl })}` : t(battle.enemy.name)} image={ENEMY_BY_ID[battle.enemyId]?.image ?? battle.enemy.image} hp={battle.enemy.hp} max={battle.enemy.maxHp} boss={battle.enemy.boss} floats={floats.filter((f) => f.side === "enemy")}
+          <Fighter refEl={bfx.enemyRef} sprites={bfx.sprites.filter((f) => f.side === "enemy")} name={battle.lvl ? `${t(battle.enemy.name)} · ${t("Nv. {n}", { n: battle.lvl })}` : t(battle.enemy.name)} image={ENEMY_BY_ID[battle.enemyId]?.image ?? battle.enemy.image} hp={battle.enemy.hp} max={battle.enemy.maxHp} boss={battle.enemy.boss} floats={bfx.floats.filter((f) => f.side === "enemy")}
             badges={[fx.ePoison ? `☠️ ${t("Veneno")} ${fx.ePoison}` : "", fx.eStun ? `💫 ${t("Atordoado")}` : "", fx.eWeak ? `📉 ${t("Enfraquecido")}` : ""]} />
         </div>
         {/* Celular: ações fixas no rodapé, sempre ao alcance do polegar. */}
@@ -265,7 +279,7 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
           {fx.pStun ? <p className="text-center text-[11px] text-sky-300">{t("💫 Você está atordoado: a próxima ação será perdida (a poção não é gasta).")}</p> : null}
         </div>
         <Panel className="p-3 text-sm sm:p-4">
-          <p className="mb-2 font-display text-gold">{t("Turno {n}", { n: battle.turn })}</p>
+          <div className="mb-2 flex items-center justify-between gap-2"><p className="font-display text-gold">{t("Turno {n}", { n: battle.turn })}</p><FxToggle speed={bfx.speed} /></div>
           <ul className="max-h-36 space-y-1 overflow-y-auto pr-1 text-white/70 sm:max-h-none" aria-live="polite">
             {last.map((l, i) => (
               <li key={`${l.turn}-${i}`} className={l.action === "pet" ? "text-orange-200" : undefined}>{describe(t, l, state.character.name, t(battle.enemy.name))}</li>
@@ -458,7 +472,7 @@ function LootList({ loot, onBag }: { loot: LootResult[]; onBag: () => void }) {
   );
 }
 
-function Fighter(props: { refEl: React.Ref<HTMLDivElement>; name: string; image: string; hp: number; max: number; boss?: boolean; floats: Float[]; badges?: string[];
+function Fighter(props: { refEl: React.Ref<HTMLDivElement>; name: string; image: string; hp: number; max: number; boss?: boolean; floats: FxFloat[]; sprites?: FxSpriteOn[]; badges?: string[];
   mp?: number; maxMp?: number; sp?: number; maxSp?: number;
   pet?: { name: string; image: string; level: number; ability?: string; acted: boolean; turn: number } }) {
   const t = useT();
@@ -477,10 +491,11 @@ function Fighter(props: { refEl: React.Ref<HTMLDivElement>; name: string; image:
             <Image src={pet.image} alt={t(pet.name)} fill sizes="80px" className="object-cover" />
           </motion.div>
         )}
+        {props.sprites?.map((s) => <FxSprite key={s.key} id={s.id} scale={s.scale} />)}
         <AnimatePresence>
           {props.floats.map((f) => (
             <motion.span key={f.id} initial={{ y: 0, opacity: 1, scale: 0.6 }} animate={{ y: -60, opacity: 0, scale: 1.2 }} exit={{ opacity: 0 }} transition={{ duration: 1.1 }}
-              className={`pointer-events-none absolute inset-x-0 top-1/2 text-center font-display text-2xl font-black drop-shadow-[0_2px_4px_#000] ${f.color}`}>
+              className={`pointer-events-none absolute inset-x-0 top-1/2 z-20 text-center font-display text-2xl font-black drop-shadow-[0_2px_4px_#000] ${f.color}`}>
               {f.text}
             </motion.span>
           ))}
