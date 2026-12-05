@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { action, HttpError, rpc } from "@/lib/api";
 import { loadPlayer } from "@/lib/game/player";
-import { POTION_ITEM } from "@/lib/game/combat";
+import { POTION_KIND, POTIONS, potionAmount } from "@/lib/game/vitals";
 import { ITEM_BY_ID } from "@/lib/game/items";
 import { DUNGEON_BY_ID } from "@/lib/game/dungeons";
 import { chance } from "@/lib/game/rng";
@@ -14,13 +14,22 @@ export const POST = action("use-item", z.object({ itemId: z.string().regex(/^[a-
   const { count } = await admin.from("battles").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "active");
   if (count) throw new HttpError(409, "in_battle");
 
-  if (def.id === POTION_ITEM) {
+  // Poções de Vida, Mana e Stamina: restauram uma % do máximo que sobe com a Alquimia (vitals.ts).
+  const potion = POTION_KIND[def.id];
+  if (potion) {
     const p = await loadPlayer(admin, user.id);
     if (!p) throw new HttpError(404, "no_character");
-    if (p.hp >= p.maxHp) throw new HttpError(409, "hp_full");
-    if (!(await rpc<boolean>(admin, "consume_item", { p_user: user.id, p_item: POTION_ITEM }))) throw new HttpError(409, "no_item");
-    await rpc(admin, "set_hp", { p_user: user.id, p_hp: p.hp + 60 });
-    return { ok: true, kind: "heal", heal: 60 };
+    const cur = potion === "hp" ? p.hp : potion === "mp" ? p.mp : p.sp;
+    const max = potion === "hp" ? p.maxHp : potion === "mp" ? p.maxMp : p.maxSp;
+    if (cur >= max) throw new HttpError(409, potion === "hp" ? "hp_full" : "res_full");
+    if (!(await rpc<boolean>(admin, "consume_item", { p_user: user.id, p_item: POTIONS[potion] }))) throw new HttpError(409, "no_item");
+    const amount = Math.min(potionAmount(potion, p.alchemy, max), max - cur);
+    if (potion === "hp") {
+      await rpc(admin, "set_hp", { p_user: user.id, p_hp: cur + amount });
+      return { ok: true, kind: "heal", heal: amount };
+    }
+    await rpc(admin, "set_vitals", { p_user: user.id, p_mp: potion === "mp" ? cur + amount : null, p_sp: potion === "sp" ? cur + amount : null });
+    return { ok: true, kind: potion, restored: amount };
   }
   if (def.use?.kind === "boost") {
     const until = await rpc<string>(admin, "use_elixir", { p_user: user.id, p_item: def.id, p_minutes: def.use.minutes });

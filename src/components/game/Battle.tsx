@@ -25,6 +25,11 @@ import { battleFxIds, fxFor, preloadFx } from "./fx/fxMap";
 import { FxSprite } from "./fx/FxSprite";
 import { FxToggle } from "./fx/FxToggle";
 import { useBattleFx, type FxCue, type FxFloat, type FxSpriteOn } from "./fx/useBattleFx";
+import { POTION_IMAGE, POTION_KINDS, POTION_LABEL, POTIONS, type PotionKind } from "@/lib/game/vitals";
+
+/** Ação de cada poção (o servidor gasta a poção e aplica a Alquimia: combat.ts). */
+const POTION_ACT: Record<PotionKind, PlayerAction> = { hp: "potion", mp: "potion_mp", sp: "potion_sp" };
+const POTION_BG: Record<PotionKind, string> = { hp: "bg-life/40", mp: "bg-mana/40", sp: "bg-stamina/30" };
 
 type Result = { outcome: "won" | "lost"; state: BattleState };
 
@@ -35,6 +40,7 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"hunt" | "dungeon">("hunt");
+  const [potMenu, setPotMenu] = useState(false);
   const bfx = useBattleFx();
   const enemyElement = battle ? ENEMY_BY_ID[battle.enemyId]?.element ?? null : null;
   const fxCtx = { enemyElement, race: state.character.race, petId: state.pet?.petId ?? null };
@@ -64,8 +70,8 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
   function showFloats(entries: LogEntry[], after?: BattleState): number {
     const cues: FxCue[] = entries.map((l) => {
       const target = l.target ?? (l.action === "defend" || l.action === "potion" || ((l.action === "racial" || l.action === "skill" || l.action === "pet") && l.heal && !l.dmg) ? l.actor : l.actor === "player" ? "enemy" : "player");
-      const text = l.action === "pet" ? (l.dmg ? `🐾 -${l.dmg}` : `🐾 +${l.heal ?? 0}`) : l.action === "stunned" ? t("Atordoado!") : l.miss ? t("Esquivou!") : l.heal ? `+${l.heal}` : l.action === "poison" ? `☠️ -${l.dmg}` : `${l.crit ? `${t("CRÍTICO")} ` : ""}-${l.dmg}`;
-      const color = l.action === "pet" ? (l.dmg ? "text-orange-300" : "text-emerald-300") : l.action === "poison" ? "text-lime-300" : l.action === "stunned" ? "text-sky-300" : l.heal ? "text-emerald-300" : l.crit ? "text-amber-300 text-3xl" : l.miss ? "text-white/70" : "text-red-400";
+      const text = l.action === "pet" ? (l.dmg ? `🐾 -${l.dmg}` : `🐾 +${l.heal ?? 0}`) : l.action === "potion" && l.potion === "mp" ? `+${l.mp ?? 0} 💧` : l.action === "potion" && l.potion === "sp" ? `+${l.sp ?? 0} 💪` : l.action === "stunned" ? t("Atordoado!") : l.miss ? t("Esquivou!") : l.heal ? `+${l.heal}` : l.action === "poison" ? `☠️ -${l.dmg}` : `${l.crit ? `${t("CRÍTICO")} ` : ""}-${l.dmg}`;
+      const color = l.action === "pet" ? (l.dmg ? "text-orange-300" : "text-emerald-300") : l.action === "potion" && l.potion === "mp" ? "text-sky-300" : l.action === "potion" && l.potion === "sp" ? "text-lime-300" : l.action === "poison" ? "text-lime-300" : l.action === "stunned" ? "text-sky-300" : l.heal ? "text-emerald-300" : l.crit ? "text-amber-300 text-3xl" : l.miss ? "text-white/70" : "text-red-400";
       // Investida só para quem golpeia o outro lado (não para veneno, atordoamento, poção, defesa ou cura própria).
       const strikes = target !== l.actor && l.action !== "poison" && l.action !== "stunned" && l.action !== "pet";
       return {
@@ -111,7 +117,7 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
           play(res.outcome === "won" ? "victory" : "defeat");
         }, Math.max(600, fxMs + 150));
         await ctx.refresh();
-      } else if (action === "potion") {
+      } else if (action === "potion" || action === "potion_mp" || action === "potion_sp") {
         await ctx.refresh();
       }
     } catch (e) {
@@ -215,7 +221,8 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
   }
 
   if (battle) {
-    const pot = state.inventory.find((i) => i.itemId === "pocao_vida")?.qty ?? 0;
+    const potQty = (k: PotionKind) => state.inventory.find((i) => i.itemId === POTIONS[k])?.qty ?? 0;
+    const pot = POTION_KINDS.reduce((n, k) => n + potQty(k), 0);
     const last = battle.log.slice(-8).reverse();
     const fx = battle.effects ?? {};
     const lo = state.character.loadout;
@@ -273,9 +280,20 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
           <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
             <ActBtn disabled={busy} onClick={() => act("attack")} label={t("⚔️ Atacar")} />
             <ActBtn disabled={busy} onClick={() => act("defend")} label={t("🛡️ Defender")} />
-            <ActBtn disabled={busy || !pot} onClick={() => act("potion")} label={t("🧪 Poção ({n})", { n: pot })} />
+            <ActBtn disabled={busy || !pot} onClick={() => setPotMenu((v) => !v)} label={t("🧪 Poção ({n})", { n: pot })} />
             <ActBtn disabled={busy} onClick={flee} label={t("🏃 Fugir")} muted />
           </div>
+          {potMenu && pot > 0 && (
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2" role="group" aria-label={t("Escolha a poção")}>
+              {POTION_KINDS.map((k) => (
+                <button key={k} disabled={busy || !potQty(k)} onClick={() => { setPotMenu(false); act(POTION_ACT[k]); }}
+                  className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs ring-1 ring-white/10 transition hover:brightness-110 disabled:opacity-40 sm:text-sm ${POTION_BG[k]}`}>
+                  <Image src={POTION_IMAGE[k]} alt="" width={24} height={24} className="shrink-0" />
+                  <span>{t(POTION_LABEL[k])} ({potQty(k)})</span>
+                </button>
+              ))}
+            </div>
+          )}
           {fx.pStun ? <p className="text-center text-[11px] text-sky-300">{t("💫 Você está atordoado: a próxima ação será perdida (a poção não é gasta).")}</p> : null}
         </div>
         <Panel className="p-3 text-sm sm:p-4">
@@ -543,6 +561,8 @@ function describe(t: TFn, l: LogEntry, me: string, foe: string) {
   }
   if (l.action === "racial" && l.effect === "stone") return t("🪨 {a} ativa Pele de Pedra e recupera {h} de vida.", { a: who, h: l.heal ?? 0 });
   if (l.action === "defend") return t("🛡️ {a} se defende e recupera {h} de vida.", { a: who, h: l.heal ?? 0 });
+  if (l.action === "potion" && l.potion === "mp") return t("🧪 {a} bebe uma Poção de Mana (+{h} 💧).", { a: who, h: l.mp ?? 0 });
+  if (l.action === "potion" && l.potion === "sp") return t("🧪 {a} bebe uma Poção de Stamina (+{h} 💪).", { a: who, h: l.sp ?? 0 });
   if (l.action === "potion") return t("🧪 {a} bebe uma poção (+{h}).", { a: who, h: l.heal ?? 0 });
   if (l.miss) return t("💨 {b} esquiva do ataque de {a}.", { a: who, b: other });
   const icon = l.action === "racial" ? "🔥" : l.action === "skill" ? "✨" : "⚔️";

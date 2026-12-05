@@ -9,6 +9,17 @@ type Rarity = ItemDef["rarity"];
 const RARITIES: Rarity[] = ["common", "rare", "epic", "legendary"];
 
 export const POTION_ID = "pocao_vida";
+/** Quando cai poção, qual delas: Vida, Mana ou Stamina (soma 1). */
+export const POTION_SPLIT: [string, number][] = [["pocao_vida", 0.6], ["pocao_mana", 0.2], ["pocao_stamina", 0.2]];
+/** Sorteia o tipo da poção que caiu. */
+export function pickPotion(rng: Pick<Rng, "chance">) {
+  let left = 1;
+  for (const [id, p] of POTION_SPLIT.slice(0, -1)) {
+    if (rng.chance(p / left)) return id;
+    left -= p;
+  }
+  return POTION_SPLIT[POTION_SPLIT.length - 1][0];
+}
 /** Espaços da bolsa (itens NÃO equipados; uma pilha de poções ocupa 1 espaço). */
 export const BAG_LIMIT = 60;
 /** Proteção contra azar: depois de N vitórias seguidas sem equipamento, a próxima garante um raro ou épico. */
@@ -68,7 +79,7 @@ export function gearAllowed(e: Enemy, heroLevel: number) {
 /** Tabela completa (só para exibir): poção, equipamentos da faixa e o drop especial do inimigo. */
 export function lootTable(e: Enemy): LootEntry[] {
   const t = tier(e);
-  const out: LootEntry[] = [{ item: POTION_ID, chance: LOOT.potion[t], qty: LOOT.potion.qty, kind: "potion" }];
+  const out: LootEntry[] = POTION_SPLIT.map(([item, p]) => ({ item, chance: LOOT.potion[t] * p, qty: LOOT.potion.qty, kind: "potion" as const }));
   for (const { item, p } of weighted(gearPool(e), LOOT.weights[t])) out.push({ item: item.id, chance: LOOT.gear[t] * p, qty: [1, 1], kind: "gear" });
   if (e.drop) {
     const same = out.find((x) => x.item === e.drop!.item);
@@ -101,7 +112,7 @@ function pick(list: { item: ItemDef; p: number }[], rng: Rng): ItemDef | undefin
 export function rollLoot(e: Enemy, opts: { heroLevel: number; pity: number }, rng: Rng) {
   const t = tier(e);
   const drops: LootDrop[] = [];
-  if (rng.chance(LOOT.potion[t])) drops.push({ item: POTION_ID, qty: rng.roll(LOOT.potion.qty[0], LOOT.potion.qty[1]) });
+  if (rng.chance(LOOT.potion[t])) drops.push({ item: pickPotion(rng), qty: rng.roll(LOOT.potion.qty[0], LOOT.potion.qty[1]) });
 
   const eligible = gearAllowed(e, opts.heroLevel);
   let pityHit = false;
@@ -135,7 +146,7 @@ export function rollLoot(e: Enemy, opts: { heroLevel: number; pity: number }, rn
  * sorteado só entre raro, épico e lendário (pesos de chefe). Respeita o anti-farm por nível.
  */
 export function rollRareLoot(e: Enemy, heroLevel: number, rng: Rng): LootDrop[] {
-  const drops: LootDrop[] = [{ item: POTION_ID, qty: rng.roll(1, 2) }];
+  const drops: LootDrop[] = [{ item: pickPotion(rng), qty: rng.roll(1, 2) }];
   if (gearAllowed(e, heroLevel)) {
     const g = pick(weighted(gearPool(e), LOOT.weights.boss, ["rare", "epic", "legendary"]), rng)
       ?? pick(weighted(gearPool(e), LOOT.weights.boss), rng);

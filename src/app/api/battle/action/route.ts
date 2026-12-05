@@ -11,10 +11,11 @@ import { DUNGEON_BY_ID, DUNGEON_REST } from "@/lib/game/dungeons";
 import { CHAPTER_BY_N } from "@/lib/game/story";
 import { RARE_RULES } from "@/lib/game/encounters";
 import { xpRate } from "@/lib/game/rules";
-import { enemyCombatant, POTION_ITEM, resolveTurn, type BattleState } from "@/lib/game/combat";
+import { enemyCombatant, POTION_ACTION, resolveTurn, type BattleState } from "@/lib/game/combat";
+import { POTIONS } from "@/lib/game/vitals";
 
 // "skill"/"racial" = nomes antigos, tratados como o 1º espaço da barra.
-const Schema = z.object({ action: z.enum(["attack", "defend", "potion", "s0", "s1", "s2", "skill", "racial"]) }).strict();
+const Schema = z.object({ action: z.enum(["attack", "defend", "potion", "potion_mp", "potion_sp", "s0", "s1", "s2", "skill", "racial"]) }).strict();
 
 type Commit = { level_ups: number; story_ups: number | null; story_done: boolean; loot?: LootResult[] };
 
@@ -39,11 +40,12 @@ export const POST = action(
     // Atordoado: o turno é perdido de qualquer jeito, então a poção não é gasta.
     const stunned = !!state.effects?.pStun;
     let hasPotion = false;
-    if (body.action === "potion" && !stunned) hasPotion = await rpc<boolean>(admin, "consume_item", { p_user: user.id, p_item: POTION_ITEM });
+    const potion = POTION_ACTION[body.action as keyof typeof POTION_ACTION];
+    if (potion && !stunned) hasPotion = await rpc<boolean>(admin, "consume_item", { p_user: user.id, p_item: POTIONS[potion] });
 
     const act = body.action === "skill" || body.action === "racial" ? "s0" : body.action;
     const loadout = normalizeLoadout(p.row.race as RaceId, p.row.skills, p.row.level);
-    const { state: next, outcome } = resolveTurn(state, act, pc, ec, hasPotion, loadout, enemy.traits);
+    const { state: next, outcome } = resolveTurn(state, act, pc, ec, hasPotion, loadout, enemy.traits, p.alchemy);
 
     let drops: LootDrop[] = [];
     let pity: "reset" | "bump" | null = null;
@@ -113,6 +115,9 @@ export const POST = action(
       p_chest_key: chest ? `dungeon:${battle.id}` : null, p_chest_gold: chest?.gold ?? null, p_chest_gems: chest?.gems ?? null, p_chest_item: chest?.item ?? null,
       p_bag_limit: BAG_LIMIT, p_pity: won ? pity : null,
     });
+
+    // Fim da luta: mana e stamina ficam como terminaram (vitals.ts), igual à vida.
+    if (status !== "active") await rpc(admin, "set_vitals", { p_user: user.id, p_mp: saved.player.mp ?? null, p_sp: saved.player.sp ?? null });
 
     if (won) { won.levelUps = res.level_ups; won.loot = res.loot ?? []; }
     // Caçada comum vencida: chance de aparecer um Errante (encontro raro) desse monstro.

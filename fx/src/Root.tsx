@@ -1,7 +1,7 @@
 import { Composition, Folder } from "remotion";
 import { ArcaneSpark } from "./effects/ArcaneSpark";
 import { Claw } from "./effects/Claw";
-import { Potion } from "./effects/Potion";
+import { MANA, Potion, STAMINA } from "./effects/Potion";
 import { Slash } from "./effects/Slash";
 import { HAdaptavel, HDemolidor, HEstandarte, HComando, HCampeao } from "./effects/Humano";
 import { EFlecha, EPasso, EComunhao, EChuva, EVinculo } from "./effects/Elfo";
@@ -79,6 +79,8 @@ export const RemotionRoot: React.FC = () => {
       </Folder>
       <Folder name="Itens">
         <Composition id="potion" component={Potion} durationInFrames={22} fps={30} width={256} height={256} />
+        <Composition id="potion-mana" component={Potion} defaultProps={{ colors: MANA }} durationInFrames={22} fps={30} width={256} height={256} />
+        <Composition id="potion-stamina" component={Potion} defaultProps={{ colors: STAMINA }} durationInFrames={22} fps={30} width={256} height={256} />
       </Folder>
     </>
   );

@@ -38,7 +38,7 @@ export type FxContext = { enemyElement?: Element | null; race?: string; petId?: 
 
 /** Efeito de uma entrada do registro do turno (ou nada, se ela não tem animação). */
 export function fxFor(l: LogEntry, c: FxContext): FxId | undefined {
-  if (l.action === "potion") return "potion";
+  if (l.action === "potion") return l.potion === "mp" ? "potion-mana" : l.potion === "sp" ? "potion-stamina" : "potion";
   if (l.action === "defend") return "defend";
   if (l.action === "poison") return "poison";
   if (l.action === "stunned") return "stun";
@@ -53,7 +53,7 @@ export function fxFor(l: LogEntry, c: FxContext): FxId | undefined {
 
 /** Efeitos que a luta pode usar: carregados antes para não piscar na primeira vez. */
 export function battleFxIds(skillIds: string[], c: FxContext): FxId[] {
-  const ids = new Set<FxId>(["slash", "slash-crit", "potion", "defend", "dodge", "poison", "stun", "ko", c.enemyElement ? CLAW[c.enemyElement] : "claw-neutro"]);
+  const ids = new Set<FxId>(["slash", "slash-crit", "potion", "potion-mana", "potion-stamina", "defend", "dodge", "poison", "stun", "ko", c.enemyElement ? CLAW[c.enemyElement] : "claw-neutro"]);
   for (const s of skillIds) { const f = SKILL_FX[s]; if (f) ids.add(f); }
   const r = c.race ? RACIAL_FX[c.race] : undefined;
   if (r) ids.add(r);

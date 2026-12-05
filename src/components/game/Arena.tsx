@@ -18,7 +18,7 @@ import { useBattleFx, type FxFloat, type FxSpriteOn } from "./fx/useBattleFx";
 type Opp = { name: string; level: number; rating: number; wins: number; losses: number; raceName: string; portrait: string; frame: string | null; title: string | null };
 type Fight = {
   won: boolean; delta: number; rewards: { xp: number; gold: number; levelUps: number };
-  me: { name: string; maxHp: number; hp: number; pet?: PetRef | null }; them: { name: string; maxHp: number; hp: number; pet?: PetRef | null };
+  me: { name: string; maxHp: number; hp: number; startHp?: number; pet?: PetRef | null }; them: { name: string; maxHp: number; hp: number; pet?: PetRef | null };
   log: { turn: number; side: "a" | "b"; dmg?: number; heal?: number; crit?: boolean; miss?: boolean; action: string; petId?: string; effect?: string }[];
 };
 
@@ -97,7 +97,7 @@ export default function Arena({ ctx }: { ctx: GameCtx }) {
   if (fight) {
     const shown = fight.log.slice(0, step);
     // Vida de cada lado refeita passo a passo: dano do adversário (golpe ou pet) e cura do próprio pet.
-    let hpA = fight.me.maxHp, hpB = fight.them.maxHp;
+    let hpA = fight.me.startHp ?? fight.me.maxHp, hpB = fight.them.maxHp;
     for (const l of shown) {
       if (l.side === "a") { hpB = Math.max(0, hpB - (l.dmg ?? 0)); hpA = Math.min(fight.me.maxHp, hpA + (l.heal ?? 0)); }
       else { hpA = Math.max(0, hpA - (l.dmg ?? 0)); hpB = Math.min(fight.them.maxHp, hpB + (l.heal ?? 0)); }
@@ -146,6 +146,10 @@ export default function Arena({ ctx }: { ctx: GameCtx }) {
       <p className="mb-4 text-sm text-white/60">
         {t("Desafie heróis de nível próximo. Cada luta custa ⚡ {e}. Seu rating:", { e: PVP_ENERGY_COST })} <b className="text-gold">{character.pvpRating}</b>
         {" · "}<span className={duelsOut ? "text-amber-300" : ""}>{t("Duelos hoje: {a}/{b}", { a: daily.duels, b: daily.duelLimit })}</span>
+      </p>
+      <p className="-mt-2 mb-4 text-xs text-white/50">
+        {t("Você luta com o que tem agora e sai com o que sobrar:")} ❤️ {character.hp}/{character.maxHp} · 💧 {character.mp}/{character.maxMp} · 💪 {character.sp}/{character.maxSp}
+        {character.hp < Math.ceil(character.maxHp * 0.15) && <span className="ml-1 text-amber-300">{t("Vida muito baixa para desafiar: descanse ou use uma poção.")}</span>}
       </p>
       {duelsOut && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-sky-500/10 px-4 py-3 text-sm ring-1 ring-sky-400/30">

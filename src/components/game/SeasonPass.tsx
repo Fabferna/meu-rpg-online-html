@@ -120,7 +120,7 @@ export default function SeasonPass({ ctx }: { ctx: GameCtx }) {
           <li>🐢 {t("Pet Tartaruga de Cristal (nível 10): mais defesa e vida.")}</li>
           <li>🔥 {t("Pet lendário Fênix (nível 25): fortalece todos os atributos.")}</li>
           <li>🖼️ {t("Moldura da Temporada (nível 15) e título “Herói da Temporada” (nível 30).")}</li>
-          <li>🧪 {t("Poções de Vida a cada 3 níveis (cada uma cura 60 de vida).")}</li>
+          <li>🧪 {t("Poções de Vida a cada 3 níveis (cada uma cura 20% da vida, mín. 60).")}</li>
           <li>🗝️ {t("+{n} entrada por dia em cada masmorra enquanto o premium estiver ativo.", { n: PASS_DUNGEON_BONUS })}</li>
         </ul>
       </Panel>
@@ -142,7 +142,7 @@ export default function SeasonPass({ ctx }: { ctx: GameCtx }) {
 
 /** O que a recompensa faz (item, pet, moldura, título), para mostrar embaixo do nome. */
 function rewardDesc(r: PassReward): string | null {
-  if (r.item) return ITEM_BY_ID[r.item.id]?.description ?? (r.item.id === "pocao_vida" ? "Cada poção cura 60 de vida." : null);
+  if (r.item) return ITEM_BY_ID[r.item.id]?.description ?? (r.item.id === "pocao_vida" ? "Cada poção cura 20% da vida (mín. 60)." : null);
   if (r.pet) return PET_BY_ID[r.pet]?.description ?? null;
   if (r.cosmetic?.startsWith("frame")) return "Moldura brilhante no seu retrato.";
   if (r.cosmetic?.startsWith("title")) return "Título exibido ao lado do seu nome.";

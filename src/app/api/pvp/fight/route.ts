@@ -6,6 +6,8 @@ import { PVP_ENERGY_COST } from "@/lib/game/rules";
 import { dailyCounts } from "@/lib/game/dailyLimits";
 import { rateLimit } from "@/lib/security/rateLimit";
 import { eloDelta, simulateDuel } from "@/lib/game/combat";
+import { seasonStart } from "@/lib/game/weekly";
+import { seasonStats } from "@/lib/game/pvpSeason";
 
 export const POST = action(
   "pvp-fight",
@@ -17,6 +19,10 @@ export const POST = action(
     const [me, them] = await Promise.all([loadPlayer(admin, user.id), loadPlayer(admin, opp.user_id)]);
     if (!me || !them) throw new HttpError(404, "unknown_opponent");
     if (Math.abs(me.row.level - them.row.level) > 5) throw new HttpError(403, "level_gap");
+    // Quem desafia luta com a vida/mana/stamina que tem agora (e sai com o que sobrar).
+    if (me.hp < Math.ceil(me.maxHp * 0.15)) throw new HttpError(409, "hp_too_low");
+    const { count: inBattle } = await admin.from("battles").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "active");
+    if (inBattle) throw new HttpError(409, "in_battle");
 
     // Máx. 3 ataques ao mesmo alvo por hora (anti "farm" de ranking).
     if (!(await rateLimit(`pvp-target:${user.id}:${opp.user_id}`, 3, 3600))) throw new HttpError(429, "target_cooldown");
@@ -27,15 +33,19 @@ export const POST = action(
 
     await rpc(admin, "spend_energy", { p_user: user.id, p_amount: PVP_ENERGY_COST });
 
-    // PVP usa HP cheio dos dois lados (luta de arena).
-    const va = battleVitals({ ...me, hp: me.maxHp }), vb = battleVitals({ ...them, hp: them.maxHp });
+    // Quem desafia gasta vida, mana e stamina de verdade; o defensor (offline) luta sempre cheio.
+    const va = battleVitals(me), vb = battleVitals({ ...them, hp: them.maxHp });
     const a = heroCombatant(me, va.hp, va.maxHp);
     const b = heroCombatant(them, vb.hp, vb.maxHp);
-    const duel = simulateDuel(a, b);
+    const duel = simulateDuel(a, b, { hp: va.hp, mp: va.mp, sp: va.sp });
+    await rpc(admin, "set_hp", { p_user: user.id, p_hp: duel.hpA });
+    await rpc(admin, "set_vitals", { p_user: user.id, p_mp: duel.mpA, p_sp: duel.spA });
 
+    // Rating da temporada atual (quem ainda não lutou nela conta como 1000: pvpSeason.ts).
+    const season = seasonStart();
     const [winner, loser] = duel.aWins ? [me, them] : [them, me];
-    const delta = eloDelta(winner.row.pvp_rating, loser.row.pvp_rating);
-    await rpc(admin, "apply_pvp_result", { p_winner: winner.row.user_id, p_loser: loser.row.user_id, p_delta: delta });
+    const delta = eloDelta(seasonStats(winner.row, season).rating, seasonStats(loser.row, season).rating);
+    await rpc(admin, "apply_pvp_result", { p_winner: winner.row.user_id, p_loser: loser.row.user_id, p_delta: delta, p_season: season });
 
     const gold = duel.aWins ? 10 + me.row.level * 3 : 0;
     const xp = xpRate(duel.aWins ? 20 + me.row.level * 4 : 5 + me.row.level);
@@ -54,7 +64,7 @@ export const POST = action(
 
     return {
       won: duel.aWins, delta, rewards: { xp, gold, levelUps },
-      me: { name: a.name, maxHp: a.maxHp, hp: duel.hpA, pet: me.pet }, them: { name: b.name, maxHp: b.maxHp, hp: duel.hpB, pet: them.pet },
+      me: { name: a.name, maxHp: a.maxHp, hp: duel.hpA, startHp: va.hp, pet: me.pet }, them: { name: b.name, maxHp: b.maxHp, hp: duel.hpB, pet: them.pet },
       log: duel.log,
     };
   },

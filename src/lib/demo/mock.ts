@@ -14,6 +14,7 @@ export function demoState(): PlayerState {
       name: "Kaelen", race: "humano", raceName: "Humano", region: "sylvandell", regionName: "Sylvandell", gender: "male",
       portrait: "/assets/guerreiro_fantastico_determinado.webp", level: 6, xp: 80, xpToNext: 175, attributePoints: 3,
       attributes: { str: 14, dex: 12, con: 12, intel: 10, wis: 10, cha: 10 }, hp: 170, maxHp: 196, energy: 41, maxEnergy: 74, nextEnergyInSec: 120,
+      mp: 34, maxMp: 52, sp: 41, maxSp: 47, nextMpInSec: 12, nextSpInSec: 7, alchemy: 2,
       pvpRating: 1048, pvpWins: 5, pvpLosses: 2, pveWins: 23, frame: "frame_arcano", title: "Caçador de Sombras", skin: null, loadout: { lv: { h_adaptavel: 2, h_demolidor: 1, h_estandarte: 1 }, eq: ["h_adaptavel", "h_demolidor"] }, xpBoostUntil: null, element: "fogo", talents: { f_lamina: 4, b_ferro: 2 }, storyTrail: 1, storyChapter: 3,
     },
     wallet: { gold: 1840, gems: 120 },
@@ -25,6 +26,8 @@ export function demoState(): PlayerState {
       { id: "i3", itemId: "arco_elfico", qty: 1, equipped: false, slot: "weapon", upgrade: 0, name: "Arco Élfico Elegante", kind: "weapon", rarity: "rare", data: { atk: 7, dex: 2, image: "/assets/arco_elfico_elegante.webp" } },
       { id: "i4", itemId: "amuleto_serpente", qty: 1, equipped: false, slot: "accessory", upgrade: 0, name: "Amuleto da Serpente Sinistra", kind: "accessory", rarity: "legendary", data: { atk: 4, def: 3, intel: 3, image: "/assets/amuleto_da_serpente_sinistra.webp" } },
       { id: "i5", itemId: "pocao_vida", qty: 6, equipped: false, slot: null, upgrade: 0, name: "Poção de Vida", kind: "consumable", rarity: "common", data: { heal: 60, image: "/assets/shop/potion_hp.webp" } },
+      { id: "i5m", itemId: "pocao_mana", qty: 3, equipped: false, slot: null, upgrade: 0, name: "Poção de Mana", kind: "consumable", rarity: "common", data: { restore: "mp", image: "/assets/shop/potion_mp.webp" } },
+      { id: "i5s", itemId: "pocao_stamina", qty: 2, equipped: false, slot: null, upgrade: 0, name: "Poção de Stamina", kind: "consumable", rarity: "common", data: { restore: "sp", image: "/assets/shop/potion_sp.webp" } },
       { id: "i8", itemId: "bau_cripta", qty: 1, equipped: false, slot: null, upgrade: 0, name: "Baú da Cripta", kind: "consumable", rarity: "rare", data: { image: "/assets/items/tier/bau_masmorra.webp" } },
       { id: "i9", itemId: "elixir_xp_2h", qty: 1, equipped: false, slot: null, upgrade: 0, name: "Elixir da Sabedoria (2h)", kind: "consumable", rarity: "epic", data: { image: "/assets/items/tier/elixir_sabedoria.webp" } },
     ],
@@ -72,7 +75,9 @@ export function installDemoFetch() {
       { pos: 1, name: "Lyra", raceName: "Elfo de Sylvandell", level: 7, pvp_rating: 1102, pvp_wins: 9, pvp_losses: 3, portrait: "/assets/elfo_de_sylvandell_mulher.webp", frame: "frame_dragao", title: "Lenda de Aethelgard" },
       { pos: 2, name: "Kaelen", raceName: "Humano", level: 6, pvp_rating: 1048, pvp_wins: 5, pvp_losses: 2, portrait: "/assets/guerreiro_fantastico_determinado.webp", frame: "frame_arcano", title: "Caçador de Sombras" },
       { pos: 3, name: "Gromak", raceName: "Gronar", level: 5, pvp_rating: 1010, pvp_wins: 4, pvp_losses: 4, portrait: "/assets/retratodegronar.webp", frame: null, title: null },
-    ] });
+    ], season: "2026-11-30", endsInSec: 6 * 86400 + 3600, minDuels: 5,
+    me: { pos: 2, rating: 1048, duels: 7, reward: { maxRank: 3, label: "2º–3º", gems: 75, gold: 1500 } },
+    lastSeason: { season: "2026-11-16", pos: 4, rating: 1066, reward: { maxRank: 10, label: "4º–10º", gems: 30, gold: 700 }, claimed: false } });
     if (url === "/api/pass") {
       const now = new Date(); const y = now.getUTCFullYear(), m = now.getUTCMonth();
       return json({ season: { id: "", name: new Date(Date.UTC(y, m, 1)).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }), endsInSec: Math.floor((Date.UTC(y, m + 1, 1) - now.getTime()) / 1000) },

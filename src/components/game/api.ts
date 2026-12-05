@@ -25,6 +25,8 @@ export const ERROR_TEXT: Record<string, string> = {
   level_too_low: "Seu nível ainda é baixo para este item.",
   hp_too_low: "Vida muito baixa. Descanse ou use uma poção.",
   hp_full: "Sua vida já está cheia.",
+  res_full: "Esse recurso já está cheio.",
+  alchemy_max: "Sua Alquimia já está no nível máximo.",
   no_item: "Você não tem esse item.",
   not_enough_points: "Pontos de atributo insuficientes.",
   target_cooldown: "Você já desafiou esse jogador demais nesta hora.",

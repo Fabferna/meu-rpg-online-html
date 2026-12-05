@@ -53,7 +53,9 @@ export const ITEMS: ItemDef[] = [
   { id: "bau_fortaleza", name: "Baú da Fortaleza", rarity: "epic", stats: {}, image: TI("bau_masmorra"), sell: 200, use: { kind: "chest", dungeon: "fortaleza" }, description: "Abra no inventário: ouro, gemas e chance de item." },
   { id: "bau_santuario", name: "Baú do Santuário", rarity: "epic", stats: {}, image: TI("bau_masmorra"), sell: 300, use: { kind: "chest", dungeon: "santuario" }, description: "Abra no inventário: ouro, gemas e chance de item." },
   { id: "bau_abismo", name: "Baú do Abismo", rarity: "legendary", stats: {}, image: TI("bau_masmorra"), sell: 400, use: { kind: "chest", dungeon: "abismo" }, description: "Abra no inventário: ouro, gemas e chance de item." },
-  { id: "pocao_vida", name: "Poção de Vida", rarity: "common", stats: { heal: 60 }, image: "/assets/shop/potion_hp.webp", sell: 8 },
+  { id: "pocao_vida", name: "Poção de Vida", rarity: "common", stats: {}, image: "/assets/shop/potion_hp.webp", sell: 8, description: "Cura 20% da vida (mín. 60; mais com Alquimia)." },
+  { id: "pocao_mana", name: "Poção de Mana", rarity: "common", stats: {}, image: "/assets/shop/potion_mp.webp", sell: 8, description: "Restaura mana (20% do máximo; mais com Alquimia)." },
+  { id: "pocao_stamina", name: "Poção de Stamina", rarity: "common", stats: {}, image: "/assets/shop/potion_sp.webp", sell: 8, description: "Restaura stamina (20% do máximo; mais com Alquimia)." },
 
   // ── Armas ──
   { id: "espada_curta", name: "Espada Curta Funcional", rarity: "common", slot: "weapon", stats: { atk: 4 }, image: A("espada_curta_funcional"), buy: 120, minLevel: 1, sell: 40, affinity: ["humano"], weapon: "espada" },

@@ -9,6 +9,7 @@ import { SKILL_BY_ID, skillPower, type SkillLoadout } from "./skills";
 import type { Enemy } from "./enemies";
 import { heroStats, type ItemBonus, type Piece } from "./gear";
 import { PET_ABILITY, PET_RULES, petChance, petDamageMult, petHealPct } from "./pets";
+import { potionAmount, type PotionKind } from "./vitals";
 
 export type { ItemBonus } from "./gear";
 
@@ -48,6 +49,10 @@ export type LogEntry = {
   target?: "player" | "enemy";
   dmg?: number;
   heal?: number;
+  /** Poção usada (vida, mana ou stamina) e quanto de mana/stamina ela devolveu. */
+  potion?: PotionKind;
+  mp?: number;
+  sp?: number;
   crit?: boolean;
   miss?: boolean;
   /** Efeito aplicado por este golpe. */
@@ -85,7 +90,10 @@ export type BattleState = {
   dungeon?: { id: string; name: string; stage: number; total: number; chest?: { gold: number; gems: number; item: string | null } };
 };
 
-export type PlayerAction = "attack" | "defend" | "potion" | "s0" | "s1" | "s2";
+export type PlayerAction = "attack" | "defend" | "potion" | "potion_mp" | "potion_sp" | "s0" | "s1" | "s2";
+
+/** Poção de cada ação de poção (a ação "potion" é a Poção de Vida). */
+export const POTION_ACTION: Partial<Record<PlayerAction, PotionKind>> = { potion: "hp", potion_mp: "mp", potion_sp: "sp" };
 
 export const SKILL_COOLDOWN = 3;
 export const POTION_ITEM = "pocao_vida";
@@ -146,10 +154,13 @@ const weakened = (dmg: number) => Math.max(1, Math.round(dmg * (1 - PET_RULES.we
 
 export type EnemyTraits = { poison?: number; stun?: number };
 
-/** Resolve um turno de PVE. O cliente só informa a ação; tudo o resto é calculado aqui. */
+/**
+ * Resolve um turno de PVE. O cliente só informa a ação; tudo o resto é calculado aqui.
+ * `hasPotion`: a poção da ação foi consumida do inventário. `alchemy`: nível de Alquimia (vitals.ts).
+ */
 export function resolveTurn(
   state: BattleState, action: PlayerAction, p: Combatant, e: Combatant, hasPotion: boolean,
-  loadout: SkillLoadout, traits: EnemyTraits = {},
+  loadout: SkillLoadout, traits: EnemyTraits = {}, alchemy = 1,
 ) {
   const s: BattleState = structuredClone(state);
   const fx: Effects = (s.effects ??= {});
@@ -158,7 +169,7 @@ export function resolveTurn(
   let defending = false;
   let potionUsed = false;
   const log = (l: Omit<LogEntry, "turn">) => s.log.push({ turn: s.turn, ...l });
-  // Mana e stamina (resources.ts): começam cheias; lutas antigas sem os campos também.
+  // Mana e stamina (resources.ts): vêm gravadas do herói (vitals.ts); lutas antigas sem os campos começam cheias.
   const P = s.player;
   P.maxMp = p.maxMp ?? P.maxMp ?? 0; P.maxSp = p.maxSp ?? P.maxSp ?? 0;
   P.mp = Math.min(P.maxMp, P.mp ?? P.maxMp); P.sp = Math.min(P.maxSp, P.sp ?? P.maxSp);
@@ -175,7 +186,8 @@ export function resolveTurn(
     if (!sk || (cds[skillId!] ?? 0) > 0 || !cost || (P[cost.res] ?? 0) < cost.amount) { action = "attack"; skillId = undefined; }
     else P[cost.res] = (P[cost.res] ?? 0) - cost.amount;
   }
-  if (action === "potion" && !hasPotion) action = "defend";
+  const potionKind = POTION_ACTION[action];
+  if (potionKind && !hasPotion) action = "defend";
 
   // ── Turno do jogador ──
   if (fx.pStun) {
@@ -221,9 +233,17 @@ export function resolveTurn(
     log({ actor: "player", action, heal });
   } else {
     potionUsed = true;
-    const heal = 60;
-    s.player.hp = Math.min(s.player.maxHp, s.player.hp + heal);
-    log({ actor: "player", action: "potion", heal });
+    const kind = potionKind ?? "hp";
+    if (kind === "hp") {
+      const heal = Math.min(potionAmount("hp", alchemy, s.player.maxHp), s.player.maxHp - s.player.hp);
+      s.player.hp += heal;
+      log({ actor: "player", action: "potion", potion: kind, heal });
+    } else {
+      const max = (kind === "mp" ? P.maxMp : P.maxSp) ?? 0;
+      const got = Math.max(0, Math.min(potionAmount(kind, alchemy, max), max - (P[kind] ?? 0)));
+      P[kind] = (P[kind] ?? 0) + got;
+      log({ actor: "player", action: "potion", potion: kind, [kind]: got });
+    }
   }
 
   // ── Pet ativo: age sozinho depois do dono (mesmo com o dono atordoado) ──
@@ -286,10 +306,22 @@ export function resolveTurn(
   return { state: s, outcome, potionUsed };
 }
 
-/** PVP assíncrono: simulação completa no servidor (máx. 30 turnos). */
-export function simulateDuel(a: Combatant, b: Combatant) {
-  const A = { ...a, hp: a.maxHp };
+/** Mana gasta pelo golpe de habilidade do duelo (a cada 3º turno); sem mana, ataque comum. */
+export const DUEL_SKILL_MP = 15;
+
+/**
+ * PVP assíncrono: simulação completa no servidor (máx. 30 turnos).
+ * `startA`: vida/mana/stamina atuais de quem desafia (sem isso, começa cheio). O defensor sempre luta cheio.
+ * Ataque gasta stamina (sem ela sai cansado), o golpe de habilidade gasta mana, esquivar gasta stamina,
+ * e os dois recuperam um pouco a cada turno, como na Caçada (resources.ts).
+ */
+export function simulateDuel(a: Combatant, b: Combatant, startA?: { hp: number; mp: number; sp: number }) {
+  const A = { ...a, hp: startA ? Math.max(1, Math.min(a.maxHp, startA.hp)) : a.maxHp };
   const B = { ...b, hp: b.maxHp };
+  const R = {
+    a: { mp: Math.min(a.maxMp ?? 0, startA?.mp ?? a.maxMp ?? 0), sp: Math.min(a.maxSp ?? 0, startA?.sp ?? a.maxSp ?? 0), maxMp: a.maxMp ?? 0, maxSp: a.maxSp ?? 0, lv: a.level ?? 1 },
+    b: { mp: b.maxMp ?? 0, sp: b.maxSp ?? 0, maxMp: b.maxMp ?? 0, maxSp: b.maxSp ?? 0, lv: b.level ?? 1 },
+  };
   const log: (LogEntry & { side: "a" | "b" })[] = [];
   const first = A.agility >= B.agility ? "a" : "b";
   // Enfraquecido pelo pet do adversário: o próximo ataque deste lado causa menos dano.
@@ -298,8 +330,17 @@ export function simulateDuel(a: Combatant, b: Combatant) {
     for (const side of first === "a" ? (["a", "b"] as const) : (["b", "a"] as const)) {
       const [att, def] = side === "a" ? [A, B] : [B, A];
       if (att.hp <= 0 || def.hp <= 0) continue;
-      const kind = turn % 3 === 0 ? "skill" : "attack";
-      const r = strike(att, def, kind, false);
+      const me = R[side], foe = R[side === "a" ? "b" : "a"];
+      const kind: "attack" | "skill" = turn % 3 === 0 && me.mp >= DUEL_SKILL_MP ? "skill" : "attack";
+      let mult = 1;
+      if (kind === "skill") me.mp -= DUEL_SKILL_MP;
+      else {
+        const cost = spCost(RES.attackSp, me.lv);
+        if (me.sp >= cost) me.sp -= cost; else mult = RES.tiredMult;
+      }
+      const dodgeSp = spCost(RES.dodgeSp, foe.lv);
+      const r = strike(att, def, kind, false, mult, foe.sp < dodgeSp);
+      if (r.miss) foe.sp = Math.max(0, foe.sp - dodgeSp);
       if (weak[side]) { if (!r.miss) r.dmg = weakened(r.dmg); weak[side] = false; }
       def.hp = Math.max(0, def.hp - r.dmg);
       const actor = side === "a" ? "player" : "enemy";
@@ -315,10 +356,14 @@ export function simulateDuel(a: Combatant, b: Combatant) {
         log.push({ turn, side, actor, action: "pet", petId: pa.petId, ...(pa.dmg ? { dmg: pa.dmg } : {}), ...(heal > 0 ? { heal } : {}), ...(w ? { effect: "weak" as const } : {}) });
       }
     }
+    for (const x of [R.a, R.b]) {
+      x.mp = Math.min(x.maxMp, x.mp + Math.round(x.maxMp * RES.regenMp));
+      x.sp = Math.min(x.maxSp, x.sp + Math.round(x.maxSp * RES.regenSp));
+    }
   }
   // Empate por tempo: vence quem tiver mais % de vida.
   const aWins = B.hp <= 0 || (A.hp > 0 && A.hp / A.maxHp >= B.hp / B.maxHp);
-  return { aWins, log, hpA: A.hp, hpB: B.hp };
+  return { aWins, log, hpA: A.hp, hpB: B.hp, mpA: R.a.mp, spA: R.a.sp };
 }
 
 /** Elo simplificado. */
