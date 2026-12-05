@@ -41,9 +41,11 @@ export function useBattleFx() {
 
   const later = (ms: number, fn: () => void) => { timers.current.push(window.setTimeout(fn, ms)); };
 
-  const play = useCallback((cues: FxCue[]) => {
+  /** Toca a sequência e devolve quanto tempo (ms) ela leva até o último efeito sumir. */
+  const play = useCallback((cues: FxCue[]): number => {
     const anim = speed !== "off";
     const k = timeScale(speed);
+    let end = 0;
     cues.forEach((c, i) => {
       const t0 = i * GAP_MS * k;
       const impact = anim && c.actor ? t0 + WINDUP_MS * k : t0;
@@ -54,6 +56,7 @@ export function useBattleFx() {
         const dir = c.actor === "player" ? 1 : -1;
         later(t0, () => { if (ref.current) fn(ref.current, { x: [0, -6 * dir, 18 * dir, 0] }, { duration: 0.32 * k, times: [0, 0.3, 0.55, 1], ease: "easeOut" }); });
       }
+      end = Math.max(end, impact + (anim && c.sprite ? fxDuration(c.sprite) * 1000 * k : 0));
       later(impact, () => {
         c.onImpact?.();
         const key = ++seq.current;
@@ -74,6 +77,7 @@ export function useBattleFx() {
         }
       });
     });
+    return end;
   }, [speed, playerRef, enemyRef, animatePlayer, animateEnemy]);
 
   return { play, playerRef, enemyRef, floats, sprites, speed, chosen };

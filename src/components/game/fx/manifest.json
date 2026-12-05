@@ -1,4 +1,24 @@
 {
+  "a-martelo": {
+    "frames": 22,
+    "fps": 30
+  },
+  "a-pele": {
+    "frames": 24,
+    "fps": 30
+  },
+  "a-rugido": {
+    "frames": 24,
+    "fps": 30
+  },
+  "a-sangue": {
+    "frames": 24,
+    "fps": 30
+  },
+  "a-sismico": {
+    "frames": 22,
+    "fps": 30
+  },
   "claw-agua": {
     "frames": 16,
     "fps": 30
@@ -27,8 +47,108 @@
     "frames": 16,
     "fps": 30
   },
+  "defend": {
+    "frames": 18,
+    "fps": 30
+  },
+  "dodge": {
+    "frames": 14,
+    "fps": 30
+  },
+  "e-chuva": {
+    "frames": 22,
+    "fps": 30
+  },
+  "e-comunhao": {
+    "frames": 24,
+    "fps": 30
+  },
+  "e-flecha": {
+    "frames": 20,
+    "fps": 30
+  },
+  "e-passo": {
+    "frames": 20,
+    "fps": 30
+  },
+  "e-vinculo": {
+    "frames": 22,
+    "fps": 30
+  },
+  "g-demolidor": {
+    "frames": 22,
+    "fps": 30
+  },
+  "g-furia": {
+    "frames": 20,
+    "fps": 30
+  },
+  "g-massacre": {
+    "frames": 22,
+    "fps": 30
+  },
+  "g-rugido": {
+    "frames": 24,
+    "fps": 30
+  },
+  "g-vinculo": {
+    "frames": 20,
+    "fps": 30
+  },
+  "h-adaptavel": {
+    "frames": 18,
+    "fps": 30
+  },
+  "h-campeao": {
+    "frames": 24,
+    "fps": 30
+  },
+  "h-comando": {
+    "frames": 24,
+    "fps": 30
+  },
+  "h-demolidor": {
+    "frames": 22,
+    "fps": 30
+  },
+  "h-estandarte": {
+    "frames": 24,
+    "fps": 30
+  },
+  "ko": {
+    "frames": 28,
+    "fps": 30
+  },
+  "levelup": {
+    "frames": 30,
+    "fps": 30
+  },
+  "pet-coruja": {
+    "frames": 18,
+    "fps": 30
+  },
+  "pet-fenix": {
+    "frames": 20,
+    "fps": 30
+  },
+  "pet-lobo": {
+    "frames": 16,
+    "fps": 30
+  },
+  "pet-tartaruga": {
+    "frames": 22,
+    "fps": 30
+  },
+  "poison": {
+    "frames": 20,
+    "fps": 30
+  },
   "potion": {
     "frames": 22,
+    "fps": 30
+  },
+  "skill-strike": {
+    "frames": 16,
     "fps": 30
   },
   "slash": {
@@ -39,8 +159,28 @@
     "frames": 18,
     "fps": 30
   },
+  "stun": {
+    "frames": 24,
+    "fps": 30
+  },
+  "t-canalizar": {
+    "frames": 20,
+    "fps": 30
+  },
   "t-centelha": {
     "frames": 20,
+    "fps": 30
+  },
+  "t-eterea": {
+    "frames": 24,
+    "fps": 30
+  },
+  "t-maldicao": {
+    "frames": 22,
+    "fps": 30
+  },
+  "t-primordial": {
+    "frames": 22,
     "fps": 30
   }
 }

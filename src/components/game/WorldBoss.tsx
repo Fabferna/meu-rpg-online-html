@@ -10,6 +10,9 @@ import { fmtTime, post } from "./api";
 import { Bar, Panel } from "./ui";
 import { play } from "./sfx";
 import { useT } from "@/lib/i18n/client";
+import { BOSS_FX, preloadFx, strikeFx } from "./fx/fxMap";
+import { FxSprite } from "./fx/FxSprite";
+import { useBattleFx } from "./fx/useBattleFx";
 
 type Data = {
   day: string; open: boolean; startsAt: string; endsAt: string; nextStartsAt: string;
@@ -27,6 +30,8 @@ export default function WorldBoss({ ctx }: { ctx: GameCtx }) {
   const [busy, setBusy] = useState(false);
   const [hits, setHits] = useState<Hit[]>([]);
   const [shake, setShake] = useState(0);
+  const bfx = useBattleFx();
+  useEffect(() => { preloadFx(BOSS_FX); }, []);
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
@@ -53,12 +58,12 @@ export default function WorldBoss({ ctx }: { ctx: GameCtx }) {
       const r = await post<{ dealt: number; defeated: boolean; hits: Hit[] }>("/api/world-boss/attack");
       setHits([]);
       r.hits.forEach((h, i) => setTimeout(() => {
-        setHits((cur) => [...cur, h]); setShake((n) => n + 1);
+        setHits((cur) => [...cur, h]); setShake((n) => n + 1); bfx.play([{ target: "enemy", sprite: strikeFx(h), shake: !h.miss }]);
         play(h.miss ? "miss" : h.crit ? "crit" : h.skill ? "skill" : "hit");
       }, i * 260));
       setTimeout(async () => {
         ctx.toast(r.defeated ? t("🌋 O CHEFE DO MUNDO CAIU! Resgate sua recompensa.") : t("Você causou {n} de dano!", { n: r.dealt.toLocaleString(t.locale) }), r.defeated ? "reward" : "ok");
-        if (r.defeated) play("victory");
+        if (r.defeated) { play("victory"); bfx.play([{ target: "enemy", sprite: "ko" }]); }
         await Promise.all([load(), ctx.refresh()]);
       }, r.hits.length * 260 + 300);
     } catch (e) {
@@ -97,13 +102,14 @@ export default function WorldBoss({ ctx }: { ctx: GameCtx }) {
   return (
     <Panel className="overflow-hidden">
       <div className="md:grid md:grid-cols-[300px_1fr]">
-      <motion.div key={shake} animate={shake ? { x: [0, -10, 10, -5, 5, 0] } : {}} transition={{ duration: 0.25 }} className="relative aspect-square w-full bg-black md:self-start">
+      <div ref={bfx.enemyRef} className="relative aspect-square w-full bg-black md:self-start">
         <Image src={d.boss.image} alt={t(d.boss.name)} fill sizes="(min-width: 768px) 300px, 100vw" className={`object-cover ${d.defeated ? "grayscale" : live ? "" : "opacity-60"}`} />
         <div className="absolute inset-0 bg-gradient-to-t from-panel via-transparent to-black/30" />
         <div className="absolute left-3 top-3 rounded bg-ember px-2 py-0.5 text-xs font-bold">{t("🌋 CHEFE DO MUNDO · TODO DIA ÀS 21H")}</div>
         <div className="absolute bottom-3 left-3 rounded bg-black/70 px-2 py-0.5 text-xs">
           {live ? <span className="text-red-300">● {t("AO VIVO · termina em {tempo}", { tempo: fmtTime(toEnd) })}</span> : t("Próximo em {tempo}", { tempo: fmtTime(toStart) })}
         </div>
+        {bfx.sprites.map((x) => <FxSprite key={x.key} id={x.id} scale={x.scale} />)}
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <AnimatePresence>
             {hits.map((h, i) => (
@@ -115,7 +121,7 @@ export default function WorldBoss({ ctx }: { ctx: GameCtx }) {
           </AnimatePresence>
         </div>
         {d.defeated && <div className="absolute inset-0 grid place-items-center"><p className="font-display text-4xl font-black text-gold drop-shadow-[0_0_20px_#000] sm:text-5xl">{t("DERROTADO!")}</p></div>}
-      </motion.div>
+      </div>
 
       <div className="space-y-3 p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

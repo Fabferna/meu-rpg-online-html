@@ -11,6 +11,9 @@ import { play } from "./sfx";
 import { Bar, Panel } from "./ui";
 import Avatar from "./Avatar";
 import { useT } from "@/lib/i18n/client";
+import { PET_FX, preloadFx, type FxId } from "./fx/fxMap";
+import { FxSprite } from "./fx/FxSprite";
+import { useBattleFx, type FxFloat, type FxSpriteOn } from "./fx/useBattleFx";
 
 type Opp = { name: string; level: number; rating: number; wins: number; losses: number; raceName: string; portrait: string; frame: string | null; title: string | null };
 type Fight = {
@@ -25,6 +28,7 @@ export default function Arena({ ctx }: { ctx: GameCtx }) {
   const [fight, setFight] = useState<(Fight & { opp: Opp }) | null>(null);
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
+  const bfx = useBattleFx();
 
   useEffect(() => {
     fetch("/api/pvp/opponents", { cache: "no-store" }).then((r) => r.json()).then((d) => setOpps(d.opponents ?? []));
@@ -33,19 +37,38 @@ export default function Arena({ ctx }: { ctx: GameCtx }) {
   // Replay animado da luta (calculada inteiramente no servidor).
   useEffect(() => {
     if (!fight) return;
-    if (step >= fight.log.length) { if (step > 0) play(fight.won ? "victory" : "defeat"); return; }
-    const t = setTimeout(() => {
+    if (step >= fight.log.length) {
+      if (step > 0) {
+        play(fight.won ? "victory" : "defeat");
+        // Quem perdeu a luta toda vira pó (só se a vida chegou a zero; empate por tempo não).
+        if (fight.me.hp <= 0) bfx.play([{ target: "player", sprite: "ko" }]);
+        if (fight.them.hp <= 0) bfx.play([{ target: "enemy", sprite: "ko" }]);
+      }
+      return;
+    }
+    const tm = setTimeout(() => {
       const l = fight.log[step];
+      // Efeito do passo: o lado "a" é você (à esquerda), o "b" o adversário. O servidor não diz qual habilidade foi.
+      const actor = l.side === "a" ? "player" : "enemy";
+      const other = l.side === "a" ? "enemy" : "player";
+      const pet = l.action === "pet";
+      const target = pet && l.heal && !l.dmg ? actor : other;
+      const sprite: FxId | undefined = pet ? PET_FX[l.petId ?? ""] : l.miss ? "dodge" : l.action === "skill" ? "skill-strike" : l.dmg ? (l.crit ? "slash-crit" : "slash") : undefined;
+      bfx.play([{
+        target, actor: pet ? undefined : actor, sprite,
+        float: l.miss ? { text: t("Esquivou!"), color: "text-white/70" } : l.dmg ? { text: `${l.crit ? `${t("CRÍTICO")} ` : ""}-${l.dmg}`, color: l.crit ? "text-amber-300 text-3xl" : "text-red-400" } : l.heal ? { text: `+${l.heal}`, color: "text-emerald-300" } : undefined,
+      }]);
       play(l.action === "pet" && !l.dmg ? "heal" : l.miss ? "miss" : l.side === "a" ? (l.crit ? "crit" : l.action === "skill" ? "skill" : "hit") : "hurt");
       setStep((s) => s + 1);
     }, 380);
-    return () => clearTimeout(t);
+    return () => clearTimeout(tm);
   }, [fight, step]);
 
   async function challenge(o: Opp) {
     setBusy(true);
     try {
       const res = await post<Fight>("/api/pvp/fight", { opponent: o.name });
+      preloadFx(["slash", "slash-crit", "dodge", "skill-strike", "ko", ...[res.me.pet?.id, res.them.pet?.id].map((id) => PET_FX[id ?? ""]).filter((x): x is FxId => !!x)]);
       setFight({ ...res, opp: o });
       setStep(0);
       await ctx.refresh();
@@ -84,9 +107,9 @@ export default function Arena({ ctx }: { ctx: GameCtx }) {
     return (
       <Panel className="mx-auto max-w-3xl p-6">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-          <Side name={fight.me.name} image={ctx.state.character.portrait} hp={Math.max(0, hpA)} max={fight.me.maxHp} hit={cur?.side === "b" && !cur.miss && !!cur.dmg} pet={fight.me.pet} petActed={cur?.action === "pet" && cur.side === "a"} />
+          <Side refEl={bfx.playerRef} sprites={bfx.sprites.filter((x) => x.side === "player")} floats={bfx.floats.filter((x) => x.side === "player")} name={fight.me.name} image={ctx.state.character.portrait} hp={Math.max(0, hpA)} max={fight.me.maxHp} hit={cur?.side === "b" && !cur.miss && !!cur.dmg} pet={fight.me.pet} petActed={cur?.action === "pet" && cur.side === "a"} />
           <span className="font-display text-3xl text-gold">{t("VS")}</span>
-          <Side name={fight.them.name} image={fight.opp.portrait} hp={Math.max(0, hpB)} max={fight.them.maxHp} hit={cur?.side === "a" && !cur.miss && !!cur.dmg} pet={fight.them.pet} petActed={cur?.action === "pet" && cur.side === "b"} />
+          <Side refEl={bfx.enemyRef} sprites={bfx.sprites.filter((x) => x.side === "enemy")} floats={bfx.floats.filter((x) => x.side === "enemy")} name={fight.them.name} image={fight.opp.portrait} hp={Math.max(0, hpB)} max={fight.them.maxHp} hit={cur?.side === "a" && !cur.miss && !!cur.dmg} pet={fight.them.pet} petActed={cur?.action === "pet" && cur.side === "b"} />
         </div>
         {/* Log do duelo: últimas ações (as do pet em destaque). */}
         <ul className="mt-4 h-24 space-y-0.5 overflow-hidden text-center text-xs text-white/60" aria-live="polite">
@@ -161,11 +184,12 @@ export default function Arena({ ctx }: { ctx: GameCtx }) {
 
 type PetRef = { id: string; level: number };
 
-function Side({ name, image, hp, max, hit, pet, petActed }: { name: string; image: string; hp: number; max: number; hit?: boolean; pet?: PetRef | null; petActed?: boolean }) {
+function Side({ name, image, hp, max, hit, pet, petActed, refEl, sprites, floats }: { name: string; image: string; hp: number; max: number; hit?: boolean; pet?: PetRef | null; petActed?: boolean;
+  refEl?: React.Ref<HTMLDivElement>; sprites?: FxSpriteOn[]; floats?: FxFloat[] }) {
   const t = useT();
   const def = pet ? PET_BY_ID[pet.id] : undefined;
   return (
-    <div className="text-center">
+    <div ref={refEl} className="text-center">
       <motion.div animate={hit ? { x: [0, -8, 8, 0] } : {}} transition={{ duration: 0.3 }} className="relative mx-auto aspect-square w-full max-w-48 overflow-hidden rounded-xl ring-2 ring-gold/40">
         <Image src={image} alt="" fill sizes="200px" className={`object-cover ${hp <= 0 ? "grayscale" : ""}`} />
         {def && (
@@ -174,6 +198,11 @@ function Side({ name, image, hp, max, hit, pet, petActed }: { name: string; imag
             <Image src={def.image} alt={t(def.name)} fill sizes="56px" className="object-cover" />
           </motion.div>
         )}
+        {sprites?.map((x) => <FxSprite key={x.key} id={x.id} scale={x.scale} />)}
+        {floats?.map((x) => (
+          <motion.span key={x.id} initial={{ y: 0, opacity: 1, scale: 0.6 }} animate={{ y: -50, opacity: 0, scale: 1.15 }} transition={{ duration: 1.1 }}
+            className={`pointer-events-none absolute inset-x-0 top-1/2 z-20 text-center font-display text-2xl font-black drop-shadow-[0_2px_4px_#000] ${x.color}`}>{x.text}</motion.span>
+        ))}
       </motion.div>
       <p className="mt-2 truncate font-display">{name}</p>
       {def && pet && <p className="truncate text-[11px] text-orange-200/90">🐾 {t(def.name)} · {t("Nv.")} {pet.level}</p>}

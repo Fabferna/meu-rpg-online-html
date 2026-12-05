@@ -37,13 +37,13 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
   const [mode, setMode] = useState<"hunt" | "dungeon">("hunt");
   const bfx = useBattleFx();
   const enemyElement = battle ? ENEMY_BY_ID[battle.enemyId]?.element ?? null : null;
-  const fxCtx = { enemyElement, race: state.character.race };
+  const fxCtx = { enemyElement, race: state.character.race, petId: state.pet?.petId ?? null };
   const loadoutKey = state.character.loadout.eq.join(",");
   // Pré-carrega os efeitos desta luta (raça, habilidades equipadas, elemento do inimigo).
   useEffect(() => {
     if (battle) preloadFx(battleFxIds(loadoutKey.split(","), fxCtx));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [battle?.enemyId, loadoutKey, enemyElement]);
+  }, [battle?.enemyId, loadoutKey, enemyElement, fxCtx.petId]);
 
   async function start(enemyId: string | null) {
     setBusy(true);
@@ -61,7 +61,7 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
     }
   }
 
-  function showFloats(entries: LogEntry[]) {
+  function showFloats(entries: LogEntry[], after?: BattleState): number {
     const cues: FxCue[] = entries.map((l) => {
       const target = l.target ?? (l.action === "defend" || l.action === "potion" || ((l.action === "racial" || l.action === "skill" || l.action === "pet") && l.heal && !l.dmg) ? l.actor : l.actor === "player" ? "enemy" : "player");
       const text = l.action === "pet" ? (l.dmg ? `🐾 -${l.dmg}` : `🐾 +${l.heal ?? 0}`) : l.action === "stunned" ? t("Atordoado!") : l.miss ? t("Esquivou!") : l.heal ? `+${l.heal}` : l.action === "poison" ? `☠️ -${l.dmg}` : `${l.crit ? `${t("CRÍTICO")} ` : ""}-${l.dmg}`;
@@ -84,7 +84,10 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
         },
       };
     });
-    bfx.play(cues);
+    // Quem caiu neste turno vira pó (só visual; o resultado já veio do servidor).
+    if (after && after.enemy.hp <= 0) cues.push({ target: "enemy", sprite: "ko" });
+    if (after && after.player.hp <= 0) cues.push({ target: "player", sprite: "ko" });
+    return bfx.play(cues);
   }
 
   async function act(action: PlayerAction) {
@@ -100,13 +103,13 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
         ctx.refresh();
         return;
       }
-      showFloats(res.state.log.filter((l) => l.turn === res.state.turn));
+      const fxMs = showFloats(res.state.log.filter((l) => l.turn === res.state.turn), res.state);
       setBattle(res.state);
       if (res.outcome !== "active") {
         setTimeout(() => {
           setResult({ outcome: res.outcome as "won" | "lost", state: res.state });
           play(res.outcome === "won" ? "victory" : "defeat");
-        }, 600);
+        }, Math.max(600, fxMs + 150));
         await ctx.refresh();
       } else if (action === "potion") {
         await ctx.refresh();
@@ -196,7 +199,12 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
                 </div>
               </div>
             )}
-            {r.levelUps > 0 && <p className="font-display text-xl text-arcane">{t("⭐ Subiu de nível!")}</p>}
+            {r.levelUps > 0 && (
+              <div className="relative">
+                {bfx.speed !== "off" && <span className="pointer-events-none absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2"><FxSprite id="levelup" /></span>}
+                <p className="relative font-display text-xl text-arcane">{t("⭐ Subiu de nível!")}</p>
+              </div>
+            )}
           </div>
         ) : (
           <p className="mt-4 text-white/60">{t("Recupere sua vida e tente novamente.")}</p>
