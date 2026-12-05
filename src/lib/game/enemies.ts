@@ -124,8 +124,9 @@ const huntBoost = (e: Enemy) => {
 /**
  * Dificuldade geral de TODOS os monstros (Caçada, Errantes, Masmorras, História e trechos):
  * multiplica vida e ataque depois de todo o resto. 1 = como era; 1.2 = 20% mais forte.
+ * Dez/2026: +15% em vida e ataque sobre o ajuste anterior (vida 1.2, ataque 1.1).
  */
-export const MONSTER_DIFFICULTY = { hp: 1.2, atk: 1.1 } as const;
+export const MONSTER_DIFFICULTY = { hp: 1.38, atk: 1.265 } as const;
 
 function tune(e: Enemy, scaled = false): Enemy {
   const L = e.minLevel;
