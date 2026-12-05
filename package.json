@@ -20,6 +20,7 @@
     "test:db:worldboss": "TSX_TSCONFIG_PATH=scripts/dbtest/tsconfig.json tsx --conditions=react-server scripts/dbtest/test-world-boss.ts",
     "test:db:talents": "TSX_TSCONFIG_PATH=scripts/dbtest/tsconfig.json tsx --conditions=react-server scripts/dbtest/test-talents.ts",
     "test:db:encounters": "TSX_TSCONFIG_PATH=scripts/dbtest/tsconfig.json tsx --conditions=react-server scripts/dbtest/test-encounters.ts",
+    "test:db:vitals": "TSX_TSCONFIG_PATH=scripts/dbtest/tsconfig.json tsx --conditions=react-server scripts/dbtest/test-vitals-pvp.ts",
     "test:db:consumables": "TSX_TSCONFIG_PATH=scripts/dbtest/tsconfig.json tsx --conditions=react-server scripts/dbtest/test-consumables.ts",
     "test:db:guild": "TSX_TSCONFIG_PATH=scripts/dbtest/tsconfig.json tsx --conditions=react-server scripts/dbtest/test-guild-privacy.ts",
     "test:db:counters": "TSX_TSCONFIG_PATH=scripts/dbtest/tsconfig.json tsx --conditions=react-server scripts/dbtest/test-counters.ts",

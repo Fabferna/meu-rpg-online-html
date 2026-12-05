@@ -7,7 +7,9 @@ import { normalizeLoadout, type SkillLoadout } from "./skills";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { RACES, REGIONS, type Gender, type RaceId, type RegionId } from "./data";
 import { xpForNextLevel } from "./rules";
-import { deriveVitals, type CharacterRow } from "./player";
+import { deriveVitals, loadPlayer, type CharacterRow } from "./player";
+import { currentRes } from "./vitals";
+import { seasonStats } from "./pvpSeason";
 import type { BattleState } from "./combat";
 import type { GuildRole } from "./guilds";
 import { COSMETIC_BY_ID } from "@/lib/shop/catalog";
@@ -31,6 +33,11 @@ export type PlayerState = {
     level: number; xp: number; xpToNext: number; attributePoints: number;
     attributes: { str: number; dex: number; con: number; intel: number; wis: number; cha: number };
     hp: number; maxHp: number; energy: number; maxEnergy: number; nextEnergyInSec: number;
+    /** Mana e stamina fora da luta (gastas nas lutas, voltam com o tempo: vitals.ts). */
+    mp: number; maxMp: number; sp: number; maxSp: number; nextMpInSec: number; nextSpInSec: number;
+    /** Nível de Alquimia (eficiência das poções). */
+    alchemy: number;
+    /** pvpRating: rating da temporada PvP atual; pvpWins/pvpLosses: total da carreira. */
     pvpRating: number; pvpWins: number; pvpLosses: number; pveWins: number;
     frame: string | null; title: string | null; skin: string | null; loadout: SkillLoadout; xpBoostUntil: string | null;
     storyChapter: number;
@@ -55,7 +62,7 @@ export type PlayerState = {
 
 /** Estado completo do jogador, lido com o cliente do usuário (RLS). */
 export async function getPlayerState(supabase: SupabaseClient, userId: string): Promise<PlayerState | null> {
-  const [c, w, q, b, inv, gm, daily, pet, st] = await Promise.all([
+  const [c, w, q, b, inv, gm, daily, pet, st, lp] = await Promise.all([
     supabase.from("characters").select("*").eq("user_id", userId).maybeSingle<CharacterRow>(),
     supabase.from("wallets").select("gold, gems").eq("user_id", userId).maybeSingle(),
     supabase.from("quest_runs").select("*").eq("user_id", userId).eq("status", "running").maybeSingle(),
@@ -65,12 +72,16 @@ export async function getPlayerState(supabase: SupabaseClient, userId: string): 
     dailyCounts(supabase, userId),
     supabase.from("owned_pets").select("pet_id, level").eq("user_id", userId).eq("active", true).maybeSingle(),
     supabase.from("user_counters").select("value").eq("user_id", userId).eq("key", "story_trail").eq("day", "2000-01-01").maybeSingle(),
+    // Máximos de mana/stamina dependem do equipamento, pet e conjuntos: o mesmo cálculo das lutas.
+    loadPlayer(supabase, userId),
   ]);
   for (const r of [c, w, q, b, inv]) if (r.error) throw r.error;
   const row = c.data;
   if (!row) return null;
 
   const v = deriveVitals(row);
+  const maxMp = lp?.maxMp ?? 0, maxSp = lp?.maxSp ?? 0;
+  const mp = currentRes(row.mp, row.mp_updated_at, maxMp), sp = currentRes(row.sp, row.sp_updated_at, maxSp);
   const race = row.race as RaceId;
   const gender = row.gender as Gender;
 
@@ -80,7 +91,9 @@ export async function getPlayerState(supabase: SupabaseClient, userId: string): 
       regionName: REGIONS[row.region as RegionId].name, gender, portrait: (row.equipped_skin && COSMETIC_BY_ID[row.equipped_skin]?.image) || RACES[race].portraits[gender],
       level: row.level, xp: Number(row.xp), xpToNext: xpForNextLevel(row.level), attributePoints: row.attribute_points,
       attributes: v.attributes, hp: v.hp, maxHp: v.maxHp, energy: v.energy, maxEnergy: v.maxEnergy, nextEnergyInSec: v.nextEnergyInSec,
-      pvpRating: row.pvp_rating, pvpWins: row.pvp_wins, pvpLosses: row.pvp_losses, pveWins: row.pve_wins,
+      mp: mp.value, maxMp, sp: sp.value, maxSp, nextMpInSec: mp.nextInSec, nextSpInSec: sp.nextInSec,
+      alchemy: lp?.alchemy ?? 1,
+      pvpRating: seasonStats(row).rating, pvpWins: row.pvp_wins, pvpLosses: row.pvp_losses, pveWins: row.pve_wins,
       frame: row.equipped_frame, title: row.equipped_title ? COSMETIC_BY_ID[row.equipped_title]?.name ?? null : null,
       loadout: normalizeLoadout(race, row.skills, row.level), skin: row.equipped_skin, xpBoostUntil: row.xp_boost_until, storyChapter: row.story_chapter ?? 0,
       element: isElement(row.element) ? row.element : null,

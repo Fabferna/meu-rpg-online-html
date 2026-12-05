@@ -1,4 +1,5 @@
-// Mana e Stamina: recursos de COMBATE (enchem no começo de cada luta e se recuperam a cada turno).
+// Mana e Stamina: recursos de combate. Ficam gravadas entre as lutas como a vida (vitals.ts)
+// e, dentro da luta, se recuperam um pouco a cada turno.
 //
 // • Mana (MP): habilidades mágicas e de suporte. Vem de INT e SAB.
 //   Sem mana suficiente a habilidade não pode ser usada.

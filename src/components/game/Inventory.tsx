@@ -17,6 +17,7 @@ import { RACES, type RaceId } from "@/lib/game/data";
 import { GearInsight, SetTag } from "./GearCard";
 import { activeSets } from "@/lib/game/sets";
 import { BAG_LIMIT } from "@/lib/game/loot";
+import { POTION_KIND } from "@/lib/game/vitals";
 
 export const SLOT_LABEL: Record<string, string> = { weapon: "Arma", helmet: "Elmo", armor: "Armadura", boots: "Botas", accessory: "Acessório" };
 const STAT_LABEL: Record<string, string> = { atk: "ATQ", def: "DEF", str: "FOR", dex: "DES", con: "CON", intel: "INT", heal: "Cura" };
@@ -75,9 +76,11 @@ export default function Inventory({ ctx }: { ctx: GameCtx }) {
     const d = ITEM_BY_ID[it.itemId];
     setBusy(true);
     try {
-      const r = await post<{ kind: string; heal?: number; minutes?: number; gold?: number; gems?: number; item?: string | null }>("/api/inventory/use", { itemId: it.itemId });
+      const r = await post<{ kind: string; heal?: number; restored?: number; minutes?: number; gold?: number; gems?: number; item?: string | null }>("/api/inventory/use", { itemId: it.itemId });
       if (r.kind === "chest") { play("victory"); setOpened({ name: d?.name ?? it.name, gold: r.gold ?? 0, gems: r.gems ?? 0, item: r.item ?? null }); }
       else if (r.kind === "boost") { play("skill"); ctx.toast(t("✨ Elixir ativado: +50% de XP por {n} min!", { n: r.minutes ?? 0 }), "reward"); }
+      else if (r.kind === "mp") { play("heal"); ctx.toast(t("💧 +{n} de mana", { n: r.restored ?? 0 }), "reward"); }
+      else if (r.kind === "sp") { play("heal"); ctx.toast(t("💪 +{n} de stamina", { n: r.restored ?? 0 }), "reward"); }
       else { play("heal"); ctx.toast(t("❤️ +{n} de vida", { n: r.heal ?? 0 }), "reward"); }
       await ctx.refresh();
     } catch (e) {
@@ -196,7 +199,7 @@ export default function Inventory({ ctx }: { ctx: GameCtx }) {
                   {def?.slot && <GearInsight state={ctx.state} def={def} upgrade={it.upgrade} entry={it} />}
                   {def?.description && <p className="mt-1 text-center text-[11px] text-white/60">{t(def.description)}</p>}
                   {!picking && <div className="mt-auto flex gap-1.5 pt-2">
-                    {!it.slot && (def?.use || it.itemId === "pocao_vida") && (
+                    {!it.slot && (def?.use || POTION_KIND[it.itemId]) && (
                       <button disabled={busy} onClick={() => useItem(it)} className="min-h-11 flex-1 rounded-md bg-gold/90 py-1.5 text-xs text-ink">
                         {def?.use?.kind === "chest" ? t("🎁 Abrir") : t("Usar")}
                       </button>

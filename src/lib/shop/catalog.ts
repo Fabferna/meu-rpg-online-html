@@ -73,6 +73,7 @@ export const COSMETICS: Cosmetic[] = [
   { id: "title_matador", kind: "title", name: "Matador de Chefes", rarity: "legendary", how: "Objetivo: derrote 25 chefes" },
   { id: "title_veterano", kind: "title", name: "Veterano da Arena", rarity: "epic", how: "Objetivo: vença 50 duelos na Arena" },
   { id: "title_campeao", kind: "title", name: "Campeão Semanal", rarity: "legendary", how: "Termine em 1º lugar no ranking semanal" },
+  { id: "title_gladiador", kind: "title", name: "Gladiador de Aethelgard", rarity: "legendary", how: "Termine em 1º lugar no ranking PvP da temporada" },
   { id: "title_fiel", kind: "title", name: "Fiel ao Reino", rarity: "epic", how: "Entre no jogo 30 dias seguidos" },
   { id: "title_salvador", kind: "title", name: "Salvador de Aethelgard", rarity: "legendary", how: "História: derrote Meria (capítulo 10)" },
   { id: "title_estrelas", kind: "title", name: "Guardião das Estrelas", rarity: "legendary", how: "História: derrote Nyx (último capítulo)" },
@@ -113,8 +114,12 @@ export type DailyDeal = {
 };
 
 export const CONVENIENCE: DailyDeal[] = [
-  { key: "potions_5", name: "5 Poções de Vida", description: "Cura 60 de vida cada.", image: "/assets/shop/potion_hp.webp", currency: "gold", price: 110, limit: 3, item: { id: "pocao_vida", qty: 5 } },
+  { key: "potions_5", name: "5 Poções de Vida", description: "Cura 20% da vida (mín. 60); mais com Alquimia.", image: "/assets/shop/potion_hp.webp", currency: "gold", price: 110, limit: 3, item: { id: "pocao_vida", qty: 5 } },
   { key: "potions_20", name: "Caixa com 20 Poções", description: "Para longas caçadas.", image: "/assets/shop/potion_hp.webp", currency: "gems", price: 40, limit: 5, item: { id: "pocao_vida", qty: 20 } },
+  { key: "mana_5", name: "5 Poções de Mana", description: "Restaura 20% da mana; mais com Alquimia.", image: "/assets/shop/potion_mp.webp", currency: "gold", price: 110, limit: 3, item: { id: "pocao_mana", qty: 5 } },
+  { key: "mana_20", name: "Caixa com 20 Poções de Mana", description: "Para quem vive de magia.", image: "/assets/shop/potion_mp.webp", currency: "gems", price: 40, limit: 5, item: { id: "pocao_mana", qty: 20 } },
+  { key: "stamina_5", name: "5 Poções de Stamina", description: "Restaura 20% da stamina; mais com Alquimia.", image: "/assets/shop/potion_sp.webp", currency: "gold", price: 110, limit: 3, item: { id: "pocao_stamina", qty: 5 } },
+  { key: "stamina_20", name: "Caixa com 20 Poções de Stamina", description: "Para longas caçadas.", image: "/assets/shop/potion_sp.webp", currency: "gems", price: 40, limit: 5, item: { id: "pocao_stamina", qty: 20 } },
   { key: "xp_boost_60", name: "Elixir da Sabedoria (1h)", description: "+50% de XP em tudo por 1 hora. Vai para o inventário: use quando quiser.", image: "/assets/items/tier/elixir_sabedoria.webp", currency: "gems", price: 60, limit: 5, item: { id: "elixir_xp_1h", qty: 1 } },
 ];
 

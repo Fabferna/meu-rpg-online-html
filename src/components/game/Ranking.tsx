@@ -11,10 +11,16 @@ import ProfileCard from "./ProfileCard";
 import { play } from "./sfx";
 import { useT } from "@/lib/i18n/client";
 import type { TFn } from "@/lib/i18n/translate";
+import { PVP_MIN_DUELS, PVP_REWARDS, type PvpTier } from "@/lib/game/pvpSeason";
 
 type Base = { pos: number; name: string; raceName: string; level: number; portrait: string; frame: string | null; title: string | null };
 type GlobalRow = Base & { pvp_rating: number; pvp_wins: number; pvp_losses: number };
 type WeekRow = Base & { score: number };
+type Pvp = {
+  season: string; endsInSec: number; rows: GlobalRow[]; minDuels: number;
+  me: { pos: number; rating: number; duels: number; reward: PvpTier | null } | null;
+  lastSeason: { season: string; pos: number; rating: number; reward: PvpTier | null; claimed: boolean } | null;
+};
 type Week = {
   week: string; endsInSec: number; rows: WeekRow[];
   me: { pos: number; score: number; reward: WeeklyTier | null } | null;
@@ -22,14 +28,15 @@ type Week = {
 };
 
 const medal = ["🥇", "🥈", "🥉"];
+const TITLE_NAME: Record<string, string> = { title_campeao: "título “Campeão Semanal”", title_gladiador: "título “Gladiador de Aethelgard”" };
 const prize = (tr: TFn, p: { gems: number; gold: number; cosmetic?: string } | null) =>
-  p ? [p.gems && `💎 ${p.gems}`, p.gold && `🪙 ${p.gold}`, p.cosmetic && tr("título “Campeão Semanal”")].filter(Boolean).join(" + ") : "—";
+  p ? [p.gems && `💎 ${p.gems}`, p.gold && `🪙 ${p.gold}`, p.cosmetic && tr(TITLE_NAME[p.cosmetic] ?? "título")].filter(Boolean).join(" + ") : "—";
 
 export default function Ranking({ ctx }: { ctx: GameCtx }) {
   const t = useT();
   const [scope, setScope] = useState<"week" | "global">("week");
   const [week, setWeek] = useState<Week | null>(null);
-  const [global, setGlobal] = useState<GlobalRow[] | null>(null);
+  const [pvp, setPvp] = useState<Pvp | null>(null);
   const [busy, setBusy] = useState(false);
   const [profile, setProfile] = useState<string | null>(null);
   const [loadedAt, setLoadedAt] = useState(Date.now());
@@ -40,16 +47,16 @@ export default function Ranking({ ctx }: { ctx: GameCtx }) {
       fetch("/api/ranking?scope=week", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
       fetch("/api/ranking").then((r) => (r.ok ? r.json() : null)),
     ]);
-    setWeek(w); setGlobal(g?.rows ?? []); setLoadedAt(Date.now());
+    setWeek(w); setPvp(g ?? { season: "", endsInSec: 0, rows: [], minDuels: PVP_MIN_DUELS, me: null, lastSeason: null }); setLoadedAt(Date.now());
   }, []);
   useEffect(() => { load(); const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [load]);
 
-  async function claim() {
+  async function claim(kind: "week" | "pvp" = "week") {
     setBusy(true);
     try {
-      const r = await post<{ pos: number; gems: number; gold: number }>("/api/ranking/claim");
+      const r = await post<{ pos: number; gems: number; gold: number; cosmetic?: string }>(kind === "pvp" ? "/api/ranking/pvp-claim" : "/api/ranking/claim");
       play("victory");
-      ctx.toast(`🏆 ${t("Prêmio da temporada ({n}º):", { n: r.pos })} ${prize(t, r)}`, "reward");
+      ctx.toast(`🏆 ${t(kind === "pvp" ? "Prêmio da temporada PvP ({n}º):" : "Prêmio da temporada ({n}º):", { n: r.pos })} ${prize(t, r)}`, "reward");
       await Promise.all([load(), ctx.refresh()]);
     } catch (e) {
       ctx.toast((e as Error).message, "error");
@@ -59,6 +66,7 @@ export default function Ranking({ ctx }: { ctx: GameCtx }) {
   }
 
   const lw = week?.lastWeek;
+  const lp = pvp?.lastSeason;
   return (
     <div className="space-y-5">
       {lw?.reward && !lw.claimed && (
@@ -69,16 +77,27 @@ export default function Ranking({ ctx }: { ctx: GameCtx }) {
             <p className="font-display text-lg">{t("A temporada passada terminou! Você ficou em {p}º com {s} pontos.", { p: lw.pos, s: lw.score })}</p>
             <p className="text-sm text-white/70">{t("Prêmio:")} {prize(t, lw.reward)}</p>
           </div>
-          <button className="btn-gold" disabled={busy} onClick={claim}>{t("Resgatar prêmio")}</button>
+          <button className="btn-gold" disabled={busy} onClick={() => claim("week")}>{t("Resgatar prêmio")}</button>
+        </motion.div>
+      )}
+      {lp?.reward && !lp.claimed && (
+        <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+          className="panel flex flex-wrap items-center gap-4 bg-gradient-to-r from-red-900/50 to-amber-900/30 p-5 ring-2 ring-gold">
+          <span className="text-4xl">{medal[lp.pos - 1] ?? "⚔️"}</span>
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-lg">{t("A temporada PvP passada terminou! Você ficou em {p}º com {r} de rating.", { p: lp.pos, r: lp.rating })}</p>
+            <p className="text-sm text-white/70">{t("Prêmio:")} {prize(t, lp.reward)}</p>
+          </div>
+          <button className="btn-gold" disabled={busy} onClick={() => claim("pvp")}>{t("Resgatar prêmio")}</button>
         </motion.div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        {([["week", "📅 Temporada (14 dias)"], ["global", "⭐ Geral (Rating PVP)"]] as const).map(([k, l]) => (
+        {([["week", "📅 Temporada (14 dias)"], ["global", "⚔️ PvP (Rating da temporada)"]] as const).map(([k, l]) => (
           <button key={k} onClick={() => setScope(k)} className={`rounded-lg px-4 py-2 text-sm font-display ${scope === k ? "bg-gold text-ink" : "bg-white/5 text-white/70"}`}>{t(l)}</button>
         ))}
-        {scope === "week" && week && (
-          <span className="ml-auto rounded-full bg-ember/30 px-3 py-1 text-xs">{t("Termina em {tempo}", { tempo: fmtTime(week.endsInSec - (Date.now() - loadedAt) / 1000) })}</span>
+        {(scope === "week" ? week : pvp) && (
+          <span className="ml-auto rounded-full bg-ember/30 px-3 py-1 text-xs">{t(scope === "week" ? "Termina em {tempo}" : "Zera em {tempo}", { tempo: fmtTime((scope === "week" ? week! : pvp!).endsInSec - (Date.now() - loadedAt) / 1000) })}</span>
         )}
       </div>
 
@@ -114,12 +133,29 @@ export default function Ranking({ ctx }: { ctx: GameCtx }) {
           </div>
         </div>
       ) : (
-        <Panel className="overflow-x-auto p-2">
-          <Table onName={setProfile} rows={global} me={ctx.state.character.name} cols={[
-            [t("Rating"), (r) => <span className="font-display text-gold">{(r as GlobalRow).pvp_rating}</span>],
-            [t("V/D"), (r) => <span className="text-white/60">{(r as GlobalRow).pvp_wins}/{(r as GlobalRow).pvp_losses}</span>],
-          ]} empty={t("Ninguém no ranking ainda.")} />
-        </Panel>
+        <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
+          <Panel className="overflow-x-auto p-2">
+            {pvp?.me && (
+              <p className="m-2 rounded-lg bg-gold/10 px-3 py-2 text-sm">
+                {t("Você está em")} <b>{pvp.me.pos}º</b> {t("com")} <b>{pvp.me.rating}</b> {t("de rating")}
+                {pvp.me.duels < pvp.minDuels
+                  ? ` · ${t("faça mais {n} duelo(s) para disputar prêmio", { n: pvp.minDuels - pvp.me.duels })}`
+                  : pvp.me.reward ? ` · ${t("prêmio atual:")} ${prize(t, pvp.me.reward)}` : ""}.
+              </p>
+            )}
+            <Table onName={setProfile} rows={pvp?.rows ?? null} me={ctx.state.character.name} cols={[
+              [t("Rating"), (r) => <span className="font-display text-gold">{(r as GlobalRow).pvp_rating}</span>],
+              [t("V/D"), (r) => <span className="text-white/60">{(r as GlobalRow).pvp_wins}/{(r as GlobalRow).pvp_losses}</span>],
+            ]} empty={t("Ninguém duelou ainda nesta temporada. Vá à Arena e seja o primeiro!")} />
+          </Panel>
+          <Panel className="h-fit p-4 text-sm">
+            <h3 className="font-display text-gold">{t("Prêmios da temporada PvP")}</h3>
+            <ul className="mt-2 space-y-1.5">
+              {PVP_REWARDS.map((w) => <li key={w.label} className="flex justify-between gap-2"><span className="text-white/70">{t(w.label)}</span><span className="text-right">{prize(t, w)}</span></li>)}
+            </ul>
+            <p className="mt-3 text-[11px] text-white/40">{t("A cada 14 dias o rating de todos volta a 1000 e o ranking recomeça. Para receber prêmio é preciso ter feito pelo menos {n} duelos na temporada. Resgate durante a temporada seguinte.", { n: PVP_MIN_DUELS })}</p>
+          </Panel>
+        </div>
       )}
       <ProfileCard name={profile} onClose={() => setProfile(null)} onError={(m) => ctx.toast(m, "error")} />
     </div>

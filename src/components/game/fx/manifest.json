@@ -147,6 +147,14 @@
     "frames": 22,
     "fps": 30
   },
+  "potion-mana": {
+    "frames": 22,
+    "fps": 30
+  },
+  "potion-stamina": {
+    "frames": 22,
+    "fps": 30
+  },
   "skill-strike": {
     "frames": 16,
     "fps": 30

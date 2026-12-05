@@ -10,6 +10,7 @@ import { Panel } from "./ui";
 import { play } from "./sfx";
 import { useT } from "@/lib/i18n/client";
 import type { TFn } from "@/lib/i18n/translate";
+import { ALCHEMY, alchemyLevel, alchemyPct, nextAlchemy, POTION_IMAGE } from "@/lib/game/vitals";
 
 const TYPE_LABEL: Record<Skill["type"], [string, string]> = {
   physical: ["⚔️ Física", "bg-ember/30 text-orange-200"],
@@ -130,7 +131,45 @@ export default function Skills({ ctx }: { ctx: GameCtx }) {
           );
         })}
       </div>
+      <Alchemy ctx={ctx} busy={busy} run={run} />
       <TalentTree ctx={ctx} />
     </div>
+  );
+}
+
+/** Alquimia: eficiência das três poções (Vida, Mana e Stamina). Regras em vitals.ts. */
+function Alchemy({ ctx, busy, run }: { ctx: GameCtx; busy: boolean; run: (url: string, body: object, ok: string) => Promise<void> }) {
+  const t = useT();
+  const c = ctx.state.character;
+  const lv = alchemyLevel(c.alchemy);
+  const next = nextAlchemy(lv);
+  const pct = (p: number) => Math.round(p * 100);
+  const can = !!next && c.level >= next.heroLevel && ctx.state.wallet.gold >= next.cost;
+  return (
+    <Panel className="flex flex-wrap items-center gap-4 p-5">
+      <div className="flex shrink-0 -space-x-3">
+        {(["hp", "mp", "sp"] as const).map((k) => <Image key={k} src={POTION_IMAGE[k]} alt="" width={44} height={44} className="rounded-full ring-2 ring-black/60" />)}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="font-display text-lg text-gold">⚗️ {t("Alquimia")}</h3>
+          <span className="rounded bg-gold px-1.5 font-display text-xs font-black text-ink">{lv}/{ALCHEMY.max}</span>
+        </div>
+        <p className="mt-1 text-xs text-white/70">
+          {t("Suas poções de Vida, Mana e Stamina restauram {p}% do máximo (a de Vida cura pelo menos {m}).", { p: pct(alchemyPct(lv)), m: ALCHEMY.minHeal })}
+        </p>
+        <div className="mt-1.5 flex gap-1" aria-hidden>
+          {ALCHEMY.pct.map((p, i) => (
+            <span key={i} className={`rounded px-1.5 py-0.5 text-[10px] ${i < lv ? "bg-emerald-700/40 text-emerald-200" : "bg-white/5 text-white/40"}`}>{pct(p)}%</span>
+          ))}
+        </div>
+      </div>
+      {next ? (
+        <button disabled={busy || !can} onClick={() => run("/api/alchemy/upgrade", {}, t("Alquimia subiu para o nível {n}!", { n: next.level }))}
+          className="btn-gold !px-3 !py-1.5 text-xs">
+          {c.level < next.heroLevel ? `🔒 ${t("Nível {n}", { n: next.heroLevel })}` : `⬆️ ${t("{p}% por", { p: pct(next.pct) })} 🪙 ${next.cost}`}
+        </button>
+      ) : <span className="text-xs text-gold">★ {t("Nível máximo")}</span>}
+    </Panel>
   );
 }

@@ -15,6 +15,13 @@ import { combatSummary, equippedPieces, petStats, setStats } from "./gearView";
 import { ATTR_LABEL } from "@/lib/game/gear";
 import { guildPerks } from "@/lib/game/guilds";
 import { SLOT_LABEL } from "./Inventory";
+import { POTIONS, POTION_KINDS, RES_REGEN_SECONDS, type PotionKind } from "@/lib/game/vitals";
+
+const POTION_BTN: Record<PotionKind, { label: string; cls: string; done: string; sfx: "heal" | "skill" }> = {
+  hp: { label: "🧪 Vida ({n})", cls: "bg-life/30 hover:bg-life/40", done: "❤️ +{n} de vida", sfx: "heal" },
+  mp: { label: "🧪 Mana ({n})", cls: "bg-mana/30 hover:bg-mana/40", done: "💧 +{n} de mana", sfx: "heal" },
+  sp: { label: "🧪 Stamina ({n})", cls: "bg-stamina/30 hover:bg-stamina/40", done: "💪 +{n} de stamina", sfx: "heal" },
+};
 
 const ATTRS = [
   { k: "str", label: "Força", hint: "Dano físico" },
@@ -56,17 +63,19 @@ export default function Overview({ ctx, energyHint }: { ctx: GameCtx; energyHint
     }
   }
 
-  async function potion() {
+  async function potion(k: PotionKind) {
     try {
-      await post("/api/inventory/use", { itemId: "pocao_vida" });
-      play("heal");
-      ctx.toast("❤️ +60 de vida");
+      const r = await post<{ heal?: number; restored?: number }>("/api/inventory/use", { itemId: POTIONS[k] });
+      play(POTION_BTN[k].sfx);
+      ctx.toast(t(POTION_BTN[k].done, { n: r.heal ?? r.restored ?? 0 }));
       await ctx.refresh();
     } catch (e) {
       ctx.toast((e as Error).message, "error");
     }
   }
-  const potions = ctx.state.inventory.find((i) => i.itemId === "pocao_vida")?.qty ?? 0;
+  const potions = (k: PotionKind) => ctx.state.inventory.find((i) => i.itemId === POTIONS[k])?.qty ?? 0;
+  const full: Record<PotionKind, boolean> = { hp: c.hp >= c.maxHp, mp: c.mp >= c.maxMp, sp: c.sp >= c.maxSp };
+  const resHint = (cur: number, max: number) => cur >= max ? t("cheia") : t("+1 a cada {s}s", { s: RES_REGEN_SECONDS });
 
   return (
     <div className="grid gap-5 md:grid-cols-[320px_1fr]">
@@ -90,13 +99,19 @@ export default function Overview({ ctx, energyHint }: { ctx: GameCtx; energyHint
         </div>
         <div className="mt-4 space-y-3">
           <Bar label={t("Vida")} value={c.hp} max={c.maxHp} color="bg-life" />
+          <Bar label={t("Mana")} value={c.mp} max={c.maxMp} color="bg-mana" hint={resHint(c.mp, c.maxMp)} />
+          <Bar label={t("Stamina")} value={c.sp} max={c.maxSp} color="bg-stamina" hint={resHint(c.sp, c.maxSp)} />
           <Bar label={t("Energia")} value={c.energy} max={c.maxEnergy} color="bg-energy" hint={energyHint} />
           <Bar label={t("Nível {n} · XP", { n: c.level })} value={c.xp} max={c.xpToNext} color="bg-arcane" />
         </div>
-        <button onClick={potion} disabled={!potions || c.hp >= c.maxHp}
-          className="mt-4 w-full rounded-lg bg-life/30 py-2 text-sm hover:bg-life/40 disabled:opacity-40">
-          {t("🧪 Usar Poção de Vida ({n})", { n: potions })}
-        </button>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {POTION_KINDS.map((k) => (
+            <button key={k} onClick={() => potion(k)} disabled={!potions(k) || full[k]}
+              className={`min-h-10 rounded-lg px-1 py-2 text-xs disabled:opacity-40 ${POTION_BTN[k].cls}`}>
+              {t(POTION_BTN[k].label, { n: potions(k) })}
+            </button>
+          ))}
+        </div>
       </Panel>
 
       <div className="space-y-5">
