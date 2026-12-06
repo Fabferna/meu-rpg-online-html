@@ -164,6 +164,12 @@ async function main() {
   ok(r.status === 200, "caçada no mapa começou");
   r = await call(hunt, c.userId, { slot: sc.spawns[0].slot });
   ok(r.status === 409, `mesma criatura duas vezes: ${r.json.error}`);
+  // Compartilhada: outro herói no mesmo quadro não vê nem consegue enfrentar a mesma criatura.
+  await place(a.userId, "valerion", 0, 0); await energy(a.userId); await healHero(a.userId);
+  const sa = await getState(a.userId);
+  ok(sa.spawns.every((s: { slot: number }) => s.slot !== sc.spawns[0].slot), "criatura enfrentada some para os outros heróis do quadro");
+  r = await call(hunt, a.userId, { slot: sc.spawns[0].slot });
+  ok(r.status === 409 && r.json.error === "map_spawn_gone", "outro herói não enfrenta a mesma criatura");
   await q("update battles set state = jsonb_set(state, '{enemy,hp}', '1') where user_id=$1 and status='active'", [c.userId]);
   let br: Awaited<ReturnType<typeof call>> = r;
   for (let i = 0; i < 40; i++) { br = await call(battleAction, c.userId, { action: "attack" }); if (br.json.outcome !== "active") break; }

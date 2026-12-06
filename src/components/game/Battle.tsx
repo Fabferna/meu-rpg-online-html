@@ -155,10 +155,12 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
   async function flee() {
     setBusy(true);
     try {
+      const fromMap = !!battle?.map;
       await post("/api/battle/flee");
       setBattle(null);
       ctx.toast(t("Você fugiu da batalha."));
       await ctx.refresh();
+      if (fromMap) ctx.go?.("map");
     } catch (e) {
       ctx.toast((e as Error).message, "error");
       await resync();
@@ -215,7 +217,13 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
         ) : (
           <p className="mt-4 text-white/60">{t("Recupere sua vida e tente novamente.")}</p>
         )}
-        <button className="btn-gold mt-8 w-full" onClick={() => { setResult(null); setBattle(null); }}>{t("Continuar")}</button>
+        {result.outcome === "won" && result.state.map?.frags ? (
+          <p className="mt-3 text-sm text-sky-200">{t("💠 +{n} fragmentos carregados", { n: result.state.map.frags })}</p>
+        ) : null}
+        {/* Caçada do mapa: volta para o quadro onde estava. */}
+        <button className="btn-gold mt-8 w-full" onClick={() => { const fromMap = !!result.state.map; setResult(null); setBattle(null); if (fromMap) ctx.go?.("map"); }}>
+          {result.state.map ? t("🧭 Voltar ao mapa") : t("Continuar")}
+        </button>
       </Panel>
     );
   }
