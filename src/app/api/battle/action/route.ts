@@ -13,6 +13,7 @@ import { RARE_RULES } from "@/lib/game/encounters";
 import { xpRate } from "@/lib/game/rules";
 import { enemyCombatant, POTION_ACTION, resolveTurn, type BattleState } from "@/lib/game/combat";
 import { POTIONS } from "@/lib/game/vitals";
+import { MAP_RULES, tileAt } from "@/lib/game/map";
 
 // "skill"/"racial" = nomes antigos, tratados como o 1º espaço da barra.
 const Schema = z.object({ action: z.enum(["attack", "defend", "potion", "potion_mp", "potion_sp", "s0", "s1", "s2", "skill", "racial"]) }).strict();
@@ -120,6 +121,14 @@ export const POST = action(
     if (status !== "active") await rpc(admin, "set_vitals", { p_user: user.id, p_mp: saved.player.mp ?? null, p_sp: saved.player.sp ?? null });
 
     if (won) { won.levelUps = res.level_ups; won.loot = res.loot ?? []; }
+    // Caçada no mapa vencida: fragmentos carregados (perdem-se em parte num PvP até guardar na base).
+    if (outcome === "won" && saved.map) {
+      const zone = tileAt(saved.map.region, saved.map.x, saved.map.y)?.zone;
+      const frags = Math.round(roll(...MAP_RULES.fragPerKill) * (zone === "hardcore" ? 1.5 : 1));
+      await rpc(admin, "map_add_carried", { p_user: user.id, p_amount: frags });
+      await rpc(admin, "record_event", { p_user: user.id, p_event: "map_hunt", p_amount: 1 });
+      saved.map = { ...saved.map, frags };
+    }
     // Caçada comum vencida: chance de aparecer um Errante (encontro raro) desse monstro.
     if (outcome === "won" && !state.dungeon && !state.story && !state.storyTrail && !state.rare && chance(RARE_RULES.spawnChance)) {
       const idx = rareOf(enemy.id);

@@ -145,7 +145,13 @@ export default function World({ ctx, onBattle }: { ctx: GameCtx; onBattle: () =>
                       ⚔️ {r.enemies.map((e) => t(ENEMY_BY_ID[e]?.name ?? "")).join(", ")}
                       {r.dungeons.length > 0 && <><br />{t("🗝️ Masmorra disponível")}</>}
                     </p>
-                  ) : (
+                  ) : null}
+                  {open && ctx.go && (
+                    <button className="mt-1 min-h-11 rounded-lg bg-white/10 px-3 text-xs ring-1 ring-white/15 transition-transform duration-100 ease-out active:scale-[0.97]" onClick={() => ctx.go?.("map")}>
+                      {t("🧭 Explorar no mapa")}
+                    </button>
+                  )}
+                  {open ? null : (
                     <p className="text-xs text-amber-300">{t("Liberada ao concluir o Capítulo {n} da história.", { n: r.unlockChapter })}</p>
                   )}
                 </div>

@@ -88,6 +88,8 @@ export type BattleState = {
   rareSpawn?: string;
   /** Masmorra: estágio atual (0 = primeira luta) e total de estágios. */
   dungeon?: { id: string; name: string; stage: number; total: number; chest?: { gold: number; gems: number; item: string | null } };
+  /** Caçada no mapa: quadro e criatura (janela + posição); ao vencer, fragmentos carregados ganhos. */
+  map?: { region: string; x: number; y: number; bucket: number; slot: number; frags?: number };
 };
 
 export type PlayerAction = "attack" | "defend" | "potion" | "potion_mp" | "potion_sp" | "s0" | "s1" | "s2";
@@ -122,7 +124,7 @@ export function enemyCombatant(e: Enemy, hp = e.maxHp): Combatant {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-function strike(att: Combatant, def: Combatant, kind: "attack" | "skill", defending: boolean, mult = 1, sure = false, defendMult = RES.defend) {
+export function strike(att: Combatant, def: Combatant, kind: "attack" | "skill", defending: boolean, mult = 1, sure = false, defendMult = RES.defend) {
   const dodge = clamp(0.04 + (def.agility - att.agility) * 0.01 + (def.dodge ?? 0), 0.02, 0.3);
   if (kind === "attack" && !sure && chance(dodge)) return { dmg: 0, miss: true, crit: false };
   const crit = chance(clamp(0.05 + att.agility * 0.004 + (att.crit ?? 0), 0.05, 0.4));
@@ -150,7 +152,7 @@ export function petAct(owner: Combatant, foe: Combatant): { petId: string; dmg: 
   if (ab.drain && dmg) heal += Math.round(dmg * PET_RULES.drainPct / 100);
   return { petId: pet.id, dmg, heal, weak: !!ab.weak };
 }
-const weakened = (dmg: number) => Math.max(1, Math.round(dmg * (1 - PET_RULES.weakPct / 100)));
+export const weakened = (dmg: number) => Math.max(1, Math.round(dmg * (1 - PET_RULES.weakPct / 100)));
 
 export type EnemyTraits = { poison?: number; stun?: number };
 

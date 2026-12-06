@@ -55,6 +55,7 @@ export function installDemoFetch() {
       slots: 2, maxSlots: 5, slotPrice: 200,
     });
     if (url === "/api/state") return json({ ...demoState(), serverTime: new Date().toISOString() });
+    if (url === "/api/map/state") return json(demoMap());
     if (url === "/api/pvp/opponents") return json({ opponents: [
       { name: "Lyra", level: 7, rating: 1102, wins: 9, losses: 3, raceName: "Elfo de Sylvandell", portrait: "/assets/elfo_de_sylvandell_mulher.webp", frame: "frame_dragao", title: "Lenda de Aethelgard" },
       { name: "Gromak", level: 5, rating: 1010, wins: 4, losses: 4, raceName: "Gronar", portrait: "/assets/retratodegronar.webp", frame: null, title: null },
@@ -202,4 +203,38 @@ export function installDemoFetch() {
     });
     return json({ error: "demo" }, 403);
   }) as typeof fetch;
+}
+
+/** Mapa da demonstração: Trilha dos Vultos (PvP) com alguns heróis e criaturas. */
+function demoMap() {
+  const p = (userId: string, name: string, level: number, raceName: string, portrait: string, extra: Record<string, unknown> = {}) => ({
+    userId, name, level, raceName, portrait, title: null, guild: null, pet: null, status: "free", online: true, hpPct: 1, attackable: true, ...extra,
+  });
+  return {
+    me: { userId: "demo", name: "Kaelen", level: 9, hp: 180, maxHp: 220, energy: 40, status: "free", recoverInSec: 0, carried: 12, banked: 35,
+      shieldUntil: null, recoveringUntil: null, recallAt: null, recallReadyAt: null, duelId: null, huntsToday: 4 },
+    pos: { region: "sylvandell", x: 0, y: 1 },
+    tile: { name: "Trilha dos Vultos", zone: "pvp", gateway: null, dungeon: null, boss: false },
+    players: [
+      p("demo", "Kaelen", 9, "Humano", "/assets/guerreiro_fantastico_determinado.webp", { attackable: false, reason: "self" }),
+      p("d1", "Lyra", 10, "Elfo de Sylvandell", "/assets/elfo_de_sylvandell_mulher.webp", { title: "Lenda de Aethelgard", guild: "[LUA] Guardiões da Lua", pet: { id: "coruja", name: "Coruja Arcana", image: null, level: 3 } }),
+      p("d2", "Gromak", 11, "Gronar", "/assets/retratodegronar.webp", { status: "combat", attackable: false, reason: "map_target_busy" }),
+      p("d3", "Thorin", 8, "Anão das Montanhas", "/assets/anaodasrochosas.webp", { status: "recovering", hpPct: 0.2, title: "O Destemido" }),
+    ],
+    spawns: [
+      { slot: 0, spot: 3, enemyId: "vulto_menor", name: "Vulto Menor", image: "/assets/enemies/vulto_menor-hd.webp", level: 9 },
+      { slot: 1, spot: 18, enemyId: "vulto_menor", name: "Vulto Menor", image: "/assets/enemies/vulto_menor-hd.webp", level: 9 },
+    ],
+    boss: { id: "javali_anciao", name: "Javali Ancião do Carvalho", image: "/assets/enemies/javali_anciao.webp", minLevel: 6, maxHp: 15000, hp: 9200,
+      open: true, here: false, tile: { x: 2, y: 2 }, endsAt: new Date(Date.now() + 18 * 60_000).toISOString(), nextAt: new Date(Date.now() + 2 * 3600_000).toISOString() },
+    counts: { "0:1": 4, "1:1": 7, "2:0": 1 },
+    missions: [
+      { id: "map_pvp", title: "Derrote 5 jogadores no mapa", icon: "⚔️", target: 5, progress: 2, claimed: false, fragments: 30, gold: 0, gems: 5 },
+      { id: "map_hunt", title: "Cace 15 criaturas no mapa", icon: "🐾", target: 15, progress: 15, claimed: false, fragments: 20, gold: 200, gems: 0 },
+      { id: "map_explore", title: "Ande 20 quadros pelo mapa", icon: "🧭", target: 20, progress: 20, claimed: true, fragments: 10, gold: 100, gems: 0 },
+    ],
+    unlocked: ["valerion", "sylvandell"],
+    rules: {},
+    serverNow: new Date().toISOString(),
+  };
 }
