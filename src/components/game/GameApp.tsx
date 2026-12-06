@@ -42,6 +42,7 @@ import DailyLogin, { type LoginState } from "./DailyLogin";
 import { isMuted, play, setMuted } from "./sfx";
 import { useQuestAlerts } from "./notify";
 import { LanguageSwitcher, useT } from "@/lib/i18n/client";
+import { RES_REGEN_SECONDS } from "@/lib/game/vitals";
 
 export type Toast = { id: number; text: string; kind: "ok" | "error" | "reward" };
 export type GameCtx = {
@@ -165,6 +166,18 @@ export default function GameApp({ initial }: { initial: PlayerState }) {
     if (c.energy < c.maxEnergy && c.nextEnergyInSec - elapsed <= 0) refresh();
   }, [tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Mana e stamina recuperam 1 ponto a cada RES_REGEN_SECONDS: o cabeçalho conta junto, sem esperar o servidor.
+  const liveRes = (v: number, max: number, next: number) =>
+    v >= max || elapsed < next ? v : Math.min(max, v + 1 + Math.floor((elapsed - next) / RES_REGEN_SECONDS));
+  const mp = liveRes(c.mp, c.maxMp, c.nextMpInSec), sp = liveRes(c.sp, c.maxSp, c.nextSpInSec);
+  const resHint = (v: number, max: number) => v >= max ? t("cheia") : t("+1 a cada {s}s", { s: RES_REGEN_SECONDS });
+  const headerBars = [
+    { icon: "❤️", label: t("Vida"), value: c.hp, max: c.maxHp, color: "bg-life", hint: c.hp >= c.maxHp ? t("cheia") : "" },
+    { icon: "⚡", label: t("Energia"), value: c.energy, max: c.maxEnergy, color: "bg-energy", hint: energyHint },
+    { icon: "💧", label: t("Mana"), value: mp, max: c.maxMp, color: "bg-mana", hint: resHint(mp, c.maxMp) },
+    { icon: "💪", label: t("Stamina"), value: sp, max: c.maxSp, color: "bg-stamina", hint: resHint(sp, c.maxSp) },
+  ];
+
   const questReady = state.quest && new Date(state.quest.endsAt).getTime() <= Date.now() + skew;
   const ctx: GameCtx = { state, refresh, toast, skew, openTitles: () => setTitlesOpen(true), go: (id) => { if (TABS.some((x) => x.id === id)) setTab(id as TabId); } };
   const [muted, setMutedState] = useState(false);
@@ -182,9 +195,13 @@ export default function GameApp({ initial }: { initial: PlayerState }) {
           <p className="truncate font-display leading-tight">{c.name}</p>
           <p className="truncate text-xs text-gold">{state.guild && <span className="mr-1 hidden rounded bg-white/10 px-1 font-semibold sm:inline">[{state.guild.tag}]</span>}{t("Nv.")} {c.level}{c.title ? <button onClick={() => setTitlesOpen(true)} title={t("Trocar título")} className="ml-1 hidden text-amber-200/80 underline-offset-2 hover:underline sm:inline">« {t(c.title)} »</button> : null}</p>
         </div>
-        <div className="ml-auto hidden w-56 space-y-1 sm:block">
-          <div title={t("Vida")}><Bar value={c.hp} max={c.maxHp} color="bg-life" inside /></div>
-          <div title={`${t("Energia")} · ${energyHint}`}><Bar value={c.energy} max={c.maxEnergy} color="bg-energy" inside /></div>
+        <div className="ml-auto hidden w-64 grid-cols-2 gap-x-2 gap-y-1 sm:grid xl:w-72">
+          {headerBars.map((b) => (
+            <div key={b.label} title={b.hint ? `${b.label} · ${b.hint}` : b.label} className="flex items-center gap-1">
+              <span className="w-4 shrink-0 text-center text-xs leading-none" aria-hidden>{b.icon}</span>
+              <div className="min-w-0 flex-1"><Bar value={b.value} max={b.max} color={b.color} inside /></div>
+            </div>
+          ))}
         </div>
 
         {/* Celular: só o essencial; o resto fica no menu ☰. */}
@@ -202,8 +219,7 @@ export default function GameApp({ initial }: { initial: PlayerState }) {
             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
               className="w-full overflow-hidden sm:hidden">
               <div className="grid gap-2 border-t border-white/10 pt-2">
-                <Bar value={c.hp} max={c.maxHp} color="bg-life" label={t("Vida")} />
-                <Bar value={c.energy} max={c.maxEnergy} color="bg-energy" label={t("Energia")} hint={energyHint} />
+                {headerBars.map((b) => <Bar key={b.label} value={b.value} max={b.max} color={b.color} label={`${b.icon} ${b.label}`} hint={b.hint} />)}
                 <div className="flex flex-wrap items-center gap-2">
                   {login && (
                     <button onClick={() => { setLoginOpen(true); setMenuOpen(false); }}
