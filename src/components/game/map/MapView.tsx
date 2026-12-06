@@ -98,6 +98,7 @@ export default function MapView({ ctx }: { ctx: GameCtx }) {
       return r;
     } catch (e) {
       ctx.toast((e as Error).message, "error");
+      void load();
       return null;
     } finally {
       setBusy(false);
@@ -219,6 +220,8 @@ export default function MapView({ ctx }: { ctx: GameCtx }) {
                   className="group absolute z-10 -translate-x-1/2 -translate-y-1/2"
                   style={{ left: `${x}%`, top: `${y}%` }}
                   onClick={() => run(async () => {
+                    // Some já da tela; o servidor confirma (e avisa os outros heróis do quadro).
+                    setM((cur) => cur && { ...cur, spawns: cur.spawns.filter((x) => x.slot !== s.slot) });
                     await post("/api/map/hunt", { slot: s.slot });
                     play("skill");
                     await ctx.refresh();

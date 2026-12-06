@@ -39,6 +39,7 @@ export function useMapRealtime(userId: string | null, tileTopic: string | null, 
         .on("broadcast", { event: "enter" }, changed)
         .on("broadcast", { event: "leave" }, changed)
         .on("broadcast", { event: "status" }, changed)
+        .on("broadcast", { event: "spawn" }, changed)
         .on("presence", { event: "sync" }, changed)
         .subscribe((status) => { if (status === "SUBSCRIBED") void tile.track({ at: Date.now() }); });
       const region = sb!.channel(regionTopic, { config: { private: true } })

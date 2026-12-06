@@ -114,12 +114,14 @@ export async function regionCounts(admin: Admin, region: string) {
   return out;
 }
 
-/** Criaturas do quadro nesta janela, sem as que eu já enfrentei. */
+/** Criaturas do quadro nesta janela, sem as que alguém já enfrentou. */
 export async function tileSpawns(admin: Admin, userId: string, region: string, x: number, y: number) {
   const bucket = spawnBucket();
   const list = spawnsFor(region, x, y, bucket);
   if (!list.length) return { bucket, spawns: [] as ReturnType<typeof spawnsFor> };
-  const { data } = await admin.from("map_npc_kills").select("slot").eq("user_id", userId).eq("region_id", region)
+  // Compartilhadas: some para todos assim que alguém a enfrenta (migração 0052).
+  void userId;
+  const { data } = await admin.from("map_npc_kills").select("slot").eq("region_id", region)
     .eq("tile_x", x).eq("tile_y", y).eq("bucket", bucket);
   const done = new Set(((data ?? []) as { slot: number }[]).map((d) => d.slot));
   return { bucket, spawns: list.filter((s) => !done.has(s.slot)) };
