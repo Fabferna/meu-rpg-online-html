@@ -350,6 +350,8 @@ jogadores visíveis = snapshot(/api/map/tile)  ∪ broadcasts 'loc'      (dados 
 
 ### 4.1 PvP: sequência
 
+> **Atualizado:** o PvP aprovado é **ao vivo em turnos** (seção 8.1). A sequência abaixo vale para as checagens e travas; a luta em si não é mais simulada de uma vez.
+
 ```
 Jogador A clica no avatar de B ─► ChallengeSheet (nível, status, risco: "Você está com 34% de vida")
    └─► POST /api/map/challenge { target: "B" }
@@ -665,15 +667,36 @@ O conector do Canva está ativo nesta sessão. Depois da aprovação, posso:
 
 ---
 
-## 8. Decisões pendentes (preciso do seu OK)
+## 8. Decisões aprovadas e implementação
 
-1. **PvP v1 com luta resolvida no servidor** (como a Arena, com replay) e **v2 por turnos ao vivo entre dois jogadores**? Recomendo começar pela v1: ela não sofre com desconexão nem precisa de turno com timer.
-2. **Perda de fragmentos carregados** (20% normal / 50% hardcore) é o "risco" que você quer? A alternativa seria perder ouro, que acho pior para a economia.
-3. **Escudo anti-gank de 5 s** como padrão, 0 s no hardcore, e Meria/Vazio parcialmente hardcore. Concorda?
-4. **Valerion sem PvP** e Proteção de Novato até o **Nv. 8**?
-5. **Grade 3×3 por região na v1** (63 imagens)? Dá para começar só com Valerion + Sylvandell (18 imagens) usando o recorte provisório nas outras.
-6. **Aba nova "🧭 Mapa"**, ou dentro da aba "Mundo" (que hoje mostra os cards das regiões)? Recomendo aba própria, com um botão "Explorar no mapa" em cada card do Mundo.
-7. Posso usar o **Canva** como descrito em 7.6?
+Aprovadas pelo dono do jogo:
+
+1. **PvP em turnos ao vivo entre dois jogadores** (substitui a luta simulada da v1). Ver 8.1.
+2. **Perda de fragmentos carregados:** 20% normal, 50% hardcore.
+3. **Escudo anti-gank de 5 s** como padrão; 0 s no hardcore.
+4. **Valerion sem PvP** e **Proteção de Novato até o Nv. 8**.
+5. **Grade 3×3 por região** (63 quadros). Arte gerada no Canva; enquanto um quadro não tem arte, a tela usa um recorte da arte da região.
+6. **Aba própria "🧭 Mapa"**, com o botão "Explorar no mapa" em cada card do Mundo.
+7. Uso liberado do Canva e das demais ferramentas.
+
+### 8.1 Duelo ao vivo (como ficou)
+
+- **Rodadas simultâneas** de 15 s (`MAP_RULES.turnSec`). Cada lado escolhe uma ação: atacar, defender, uma das 3 habilidades da barra ou uma poção (vida/mana/stamina).
+- A rodada fecha quando **as duas ações chegam** ou quando **o tempo acaba**. Quem não escolheu, defende. **3 rodadas seguidas sem escolher = derrota por W.O.**; máximo de 20 rodadas (vence quem tiver mais % de vida).
+- Ordem dentro da rodada: preparações (defesa, poções, custo das habilidades) dos dois lados, depois golpes por agilidade, pets, venenos, recuperação de mana/stamina. Regras puras em `src/lib/game/liveDuel.ts`, reaproveitando `strike`/`petAct` do combate.
+- **Sem corrida:** `map_duel_start` trava as duas posições em ordem de `user_id`; `map_duel_act` grava uma ação por lado e por rodada; `map_duel_commit` confere a versão (só uma gravação vence, mesmo com os dois clientes fechando a rodada ao mesmo tempo).
+- **Tempo real:** canal privado `duel:<id>` (eventos `acted`, `round`, `end`) e `me:<user_id>` (aviso de desafio). Com o Realtime fora do ar, a tela sincroniza a cada 3 s e quando o relógio zera.
+- **Fim:** vida/mana/stamina gravadas; nocauteado volta para a base com 10% da vida e 60 s "Recuperando"; vencedor leva os fragmentos (×1,5 no hardcore) + 3 de bônus (25% contra o mesmo alvo depois de 2 vitórias no dia) e 5 s de escudo; os dois ficam vulneráveis por 30 s mesmo se saírem.
+
+### 8.2 Arquivos
+
+| Parte | Arquivos |
+|---|---|
+| Banco | `supabase/migrations/0050_map_system.sql` (tabelas, funções, políticas do Realtime) |
+| Regras | `src/lib/game/map.ts`, `liveDuel.ts`, `mapServer.ts`, `mapDuel.ts` |
+| API | `src/app/api/map/{state,move,travel,recall,bank,shop,claim,challenge,duel,hunt,boss}` + gancho em `battle/action` (fragmentos da caçada) |
+| Tela | `src/components/game/map/{MapView,LiveDuel,useMapRealtime}.tsx` e a aba em `GameApp.tsx` |
+| Testes | `npm run test:db:map` (catálogo SQL × `map.ts`, movimento, portal, base, corrida de dois ataques, rodadas, W.O., nocaute, fragmentos, caçada, missões, retorno, chefe) |
 
 ---
 

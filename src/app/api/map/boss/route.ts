@@ -15,7 +15,7 @@ export const POST = action("map-boss", z.object({}).strict(), async ({ user, adm
   if (loc.duel_id) throw new HttpError(409, "in_duel");
   const b = await regionBoss(admin, loc.region_id, loc.tile_x, loc.tile_y);
   if (!b || !b.here) throw new HttpError(409, "map_no_boss");
-  if (!b.open) throw new HttpError(409, "boss_defeated");
+  if (!b.open) throw new HttpError(409, "map_boss_asleep");
   const p = await loadPlayer(admin, user.id);
   if (!p) throw new HttpError(404, "no_character");
   if (p.row.level < b.minLevel) throw new HttpError(403, "level_too_low");

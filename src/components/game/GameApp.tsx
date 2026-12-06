@@ -28,6 +28,7 @@ import ChatDock from "./ChatDock";
 import EventBanner from "./EventBanner";
 import SeasonPass from "./SeasonPass";
 import World from "./World";
+import MapView from "./map/MapView";
 import { CHAPTERS, trailLevel, trailOf } from "@/lib/game/story";
 import { worldBossSchedule } from "@/lib/game/worldBoss";
 import { spent, talentPoints } from "@/lib/game/talents";
@@ -60,6 +61,7 @@ export type GameCtx = {
 const TABS = [
   { id: "overview", label: "Herói", icon: "🛡️" },
   { id: "world", label: "Mundo", icon: "🗺️" },
+  { id: "map", label: "Mapa", icon: "🧭" },
   { id: "goals", label: "Objetivos", icon: "🎯" },
   { id: "quests", label: "Missões", icon: "📜" },
   { id: "battle", label: "Caçada", icon: "⚔️" },
@@ -300,6 +302,7 @@ export default function GameApp({ initial }: { initial: PlayerState }) {
             {tab === "guild" && <Guild ctx={ctx} />}
             {tab === "pass" && <SeasonPass ctx={ctx} />}
             {tab === "world" && <World ctx={ctx} onBattle={() => setTab("battle")} />}
+            {tab === "map" && <MapView ctx={ctx} />}
             {tab === "goals" && <Goals ctx={ctx} onCount={setGoalsReady} />}
           </motion.div>
         </AnimatePresence>

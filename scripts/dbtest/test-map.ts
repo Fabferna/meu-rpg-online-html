@@ -204,7 +204,7 @@ async function main() {
   } else {
     await place(c.userId, "valerion", 0, 1);
     r = await call(boss, c.userId, {});
-    ok(r.status === 409 && r.json.error === "boss_defeated", "chefe fora da janela: indisponível");
+    ok(r.status === 409 && r.json.error === "map_boss_asleep", "chefe fora da janela: indisponível");
   }
 
   await pool.end();
