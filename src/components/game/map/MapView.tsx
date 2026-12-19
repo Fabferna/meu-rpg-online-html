@@ -25,7 +25,7 @@ type MapState = {
   me: {
     userId: string; name: string; level: number; hp: number; maxHp: number; energy: number; status: MapStatus; recoverInSec: number;
     carried: number; banked: number; shieldUntil: string | null; recoveringUntil: string | null; recallAt: string | null;
-    recallReadyAt: string | null; duelId: string | null; huntsToday: number;
+    recallReadyAt: string | null; duelId: string | null; huntsToday: number; huntLimit?: number;
   };
   pos: { region: string; x: number; y: number };
   tile: { name: string; zone: Zone; gateway: { to: string; x: number; y: number } | null; dungeon: string | null; boss: boolean };
@@ -370,7 +370,7 @@ export default function MapView({ ctx }: { ctx: GameCtx }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[11px] text-white/40">Caçadas no mapa hoje: {m.me.huntsToday}/{MAP_RULES.dailyMapHunts}</p>
+            <p className="mt-2 text-[11px] text-white/40">Caçadas no mapa hoje: {m.me.huntsToday}/{m.me.huntLimit ?? MAP_RULES.dailyMapHunts}</p>
           </Panel>
 
           {m.boss && !m.boss.here && (

@@ -7,7 +7,7 @@ import { RACES, type Gender, type RaceId } from "./data";
 import { COSMETIC_BY_ID } from "@/lib/shop/catalog";
 import { PET_BY_ID } from "./pets";
 import { deriveVitals, type CharacterRow } from "./player";
-import { HP_REGEN_SECONDS } from "./rules";
+import { HP_REGEN_SECONDS, HUNT_REFILL } from "./rules";
 import {
   MAP_BOSSES, MAP_MISSIONS, MAP_REGION_BY_ID, MAP_RULES, bossTileOf, bossWindow, isPvpZone, pvpRules, spawnBucket,
   spawnsFor, tileAt, type MapStatus, type Zone,
@@ -175,4 +175,12 @@ export async function duelLimits(admin: Admin, attacker: string, defender: strin
 export function recoverInSec(hp: number, maxHp: number) {
   const need = Math.ceil(maxHp * MAP_RULES.recoveringPct) - hp;
   return need > 0 ? need * HP_REGEN_SECONDS : 0;
+}
+
+/** Caçadas no mapa do dia: usadas e limite. A renovação de caçadas (150 gemas) também vale para o mapa. */
+export async function mapHuntQuota(admin: SupabaseClient, userId: string): Promise<{ used: number; limit: number }> {
+  const day = startOfUtcDayIso().slice(0, 10);
+  const { data } = await admin.from("user_counters").select("key,value").eq("user_id", userId).eq("day", day).in("key", ["map_hunts", "hunt_refill"]);
+  const val = (k: string) => Number((data as { key: string; value: number }[] | null)?.find((r) => r.key === k)?.value ?? 0);
+  return { used: val("map_hunts"), limit: MAP_RULES.dailyMapHunts + val("hunt_refill") * HUNT_REFILL.hunts };
 }

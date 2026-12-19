@@ -5,7 +5,7 @@ import { battleVitals, loadPlayer } from "@/lib/game/player";
 import { PVE_ENERGY_COST } from "@/lib/game/rules";
 import type { BattleState } from "@/lib/game/combat";
 import { MAP_RULES } from "@/lib/game/map";
-import { ensureLocation, startOfUtcDayIso, tileSpawns } from "@/lib/game/mapServer";
+import { ensureLocation, mapHuntQuota, tileSpawns } from "@/lib/game/mapServer";
 
 // Caça uma criatura do quadro atual: vira uma batalha normal (aba Batalha) marcada com state.map.
 // Ao vencer, battle/action dá os fragmentos carregados. Cada criatura uma vez por janela (map_claim_npc).
@@ -23,8 +23,8 @@ export const POST = action("map-hunt", z.object({ slot: z.number().int().min(0).
   if (p.hp < Math.ceil(p.maxHp * MAP_RULES.minHpPct)) throw new HttpError(409, "hp_too_low");
   const { count } = await admin.from("quest_runs").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "running");
   if (count) throw new HttpError(409, "quest_already_running");
-  const { data: hc } = await admin.from("user_counters").select("value").eq("user_id", user.id).eq("key", "map_hunts").eq("day", startOfUtcDayIso().slice(0, 10)).maybeSingle();
-  if (Number((hc as { value?: number } | null)?.value ?? 0) >= MAP_RULES.dailyMapHunts) throw new HttpError(429, "daily_hunts");
+  const quota = await mapHuntQuota(admin, user.id);
+  if (quota.used >= quota.limit) throw new HttpError(429, "daily_hunts");
 
   const lvl = huntLevel(base, p.row.level);
   const enemy = enemyAt(base, lvl);
