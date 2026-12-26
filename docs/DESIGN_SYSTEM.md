@@ -123,6 +123,8 @@ Regras: títulos de painel em `font-display text-gold`; nunca Cinzel em parágra
 - Animar só `transform` e `opacity`. Duração 150–300 ms em interações, até 600 ms em feedback.
 - **Sempre** respeitar `prefers-reduced-motion` (`useReducedMotion()` ou a media query).
 
+- **Palco 3D** (`components/game/battle3d`): só na Caçada/PvE. A biblioteca (`three`) entra por `import()` quando a luta abre; nunca importe `three` fora de `scene.ts`, `doll.ts` e `glb.ts`. Com "menos movimento" ou Efeitos desligados, o palco fica parado.
+
 ## 8. Texto e idioma
 - Todo texto visível passa por `t("...")` (i18n em pt/en/es/zh). Escreva em português; adicione a chave nos dicionários.
 - Botões com verbo: "Atacar", "Guardar fragmentos", "Voltar ao mapa" — nunca "OK"/"Enviar".

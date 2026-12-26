@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { NextConfig } from "next";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -35,7 +38,16 @@ const securityHeaders = [
   { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
 ];
 
+// Modelos 3D da batalha: lista public/models/*.glb para o navegador saber quais existem
+// (sem tentar baixar os que faltam). Formato "id:versão"; a versão muda quando o arquivo muda.
+const modelsDir = join(process.cwd(), "public", "models");
+const battleModels = (existsSync(modelsDir) ? readdirSync(modelsDir) : [])
+  .filter((f) => /^[a-z0-9_]+\.glb$/.test(f))
+  .map((f) => `${f.slice(0, -4)}:${createHash("sha256").update(readFileSync(join(modelsDir, f))).digest("hex").slice(0, 8)}`)
+  .join(",");
+
 const nextConfig: NextConfig = {
+  env: { BATTLE_MODELS: battleModels },
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

@@ -102,7 +102,7 @@ Entrar ──► Recompensa diária ──► Objetivos do dia
 ## 5. Sistemas
 
 ### 5.1 Combate PvE (Caçada / Masmorras)
-Turnos: atacar, habilidade (com recarga), poção, fugir. Efeitos: atordoar, veneno, roubo de vida, escudo, golpe certeiro. Inimigos escalam com o nível do jogador. Chefes têm marcação `boss`.
+Turnos: atacar, habilidade (com recarga), poção, fugir. Efeitos: atordoar, veneno, roubo de vida, escudo, golpe certeiro. Inimigos escalam com o nível do jogador. Chefes têm marcação `boss`. O palco 3D (liga/desliga na própria luta) é só visual; modelos em `docs/MODELOS_3D.md`.
 
 ### 5.2 Mapa interativo
 Grade de quadros por região com movimento, criaturas compartilhadas (quem ataca primeiro leva), chefes com janela de horário, portais entre regiões, fragmentos carregados × guardados no banco, escudo PvP de 5 s, proteção de novato até o Nv. 8 e **duelo ao vivo** em rodadas de 15 s. Ao terminar uma luta iniciada no mapa, o jogador volta ao mesmo quadro.
@@ -144,7 +144,7 @@ Padrão visual completo: `docs/DESIGN_SYSTEM.md`.
 - O cliente nunca grava em tabelas; toda ação passa por `/api/*` → `action()` → função SQL.
 - Toda cota usa `user_counters` por dia UTC.
 - Tempo real (mapa, duelos, chefes) via canais privados do Supabase Realtime.
-- Modo demonstração em `/demo` com dados falsos, para testar telas sem conta.
+- Modo demonstração em `/demo` com dados falsos, para testar telas sem conta. A Caçada é jogável lá (luta simulada no navegador, com números aproximados).
 
 ## 9. Como propor uma mudança
 1. Descreva o problema do jogador (o quê e por quê).

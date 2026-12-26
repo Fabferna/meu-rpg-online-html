@@ -7,6 +7,7 @@ import { ACHIEVEMENTS, DAILY_BONUS, DAILY_GOALS } from "@/lib/game/goals";
 import { collectorOrders } from "@/lib/game/collector";
 import { guildPerks, guildPerms } from "@/lib/game/guilds";
 import { ITEM_BY_ID } from "@/lib/game/items";
+import { demoAct, demoBattle, demoFlee, demoStart } from "./battle";
 
 export function demoState(): PlayerState {
   return {
@@ -47,6 +48,11 @@ export function installDemoFetch() {
   window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
     if (!url.startsWith("/api/")) return real(input, init);
+    // Caçada jogável na demonstração (simulada aqui; nada é salvo).
+    if (url === "/api/battle/start") return json(demoStart(JSON.parse(String(init?.body ?? "{}")).enemyId, demoState()));
+    if (url === "/api/rare/start") return json(demoStart(demoState().daily.rarePending ?? "", demoState()));
+    if (url === "/api/battle/action") { const r = demoAct(JSON.parse(String(init?.body ?? "{}")).action); return r ? json(r) : json({ error: "demo" }, 403); }
+    if (url === "/api/battle/flee") { demoFlee(); return json({ ok: true }); }
     if ((init?.method ?? "GET") !== "GET") return json({ error: "demo" }, 403);
     if (url === "/api/stats") return json({ registered: 12480, online: 137 });
     if (url === "/api/characters") return json({
@@ -54,7 +60,7 @@ export function installDemoFetch() {
       stashed: [{ id: "demo", name: "Lyra", raceName: "Elfo de Sylvandell", level: 3, portrait: "/assets/elfo_de_sylvandell_mulher.webp" }],
       slots: 2, maxSlots: 5, slotPrice: 200,
     });
-    if (url === "/api/state") return json({ ...demoState(), serverTime: new Date().toISOString() });
+    if (url === "/api/state") return json({ ...demoState(), battle: demoBattle(), serverTime: new Date().toISOString() });
     if (url === "/api/map/state") return json(demoMap());
     if (url === "/api/pvp/opponents") return json({ opponents: [
       { name: "Lyra", level: 7, rating: 1102, wins: 9, losses: 3, raceName: "Elfo de Sylvandell", portrait: "/assets/elfo_de_sylvandell_mulher.webp", frame: "frame_dragao", title: "Lenda de Aethelgard" },

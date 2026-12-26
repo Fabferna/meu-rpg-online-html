@@ -1607,7 +1607,6 @@
 "item!": "¡objeto!",
 "na Guerra da semana passada!": "en la Guerra de la semana pasada!",
 "na semana passada. Você ajudou com {n} de dano!": "la semana pasada. ¡Ayudaste con {n} de daño!",
-"navegue pelas telas à vontade. As ações estão desativadas.": "navega por las pantallas libremente. Las acciones están desactivadas.",
 "nome do herói, progresso, itens, moedas, histórico de batalhas e de compras.": "nombre del héroe, progreso, objetos, monedas, historial de batallas y de compras.",
 "organizada por {x}": "organizada por {x}",
 "ou continue com": "o continúa con",
@@ -2052,5 +2051,11 @@
 "Restaura 20% da stamina; mais com Alquimia.": "Restaura el 20% del aguante; más con Alquimia.",
 "Para quem vive de magia.": "Para quien vive de la magia.",
 "Você luta com o que tem agora e sai com o que sobrar:": "Luchas con lo que tienes ahora y sales con lo que quede:",
-"Vida muito baixa para desafiar: descanse ou use uma poção.": "Vida demasiado baja para desafiar: descansa o usa una poción."
+"Vida muito baixa para desafiar: descanse ou use uma poção.": "Vida demasiado baja para desafiar: descansa o usa una poción.",
+"navegue pelas telas e experimente a Caçada. As outras ações estão desativadas.": "explora las pantallas y prueba la Cacería. Las demás acciones están desactivadas.",
+"Batalha em 3D": "Batalla en 3D",
+"Desligado": "Desactivado",
+"Ligado": "Activado",
+"Indisponível": "No disponible",
+"Este aparelho não conseguiu abrir o 3D. Toque para tentar de novo.": "Este dispositivo no pudo abrir el 3D. Toca para intentarlo de nuevo."
 }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAnimate } from "motion/react";
 import { fxDuration, type FxId } from "./fxMap";
 import { timeScale, useFxSpeed } from "./settings";
+import { ATTACK_MS, IMPACT_MS, type StageControls } from "../battle3d/controls";
 
 // Coreografia de um turno, igual em todas as telas de luta (Caçada, PvP, chefes):
 // antecipação (o atacante recua) → investida → impacto no alvo (efeito + tremor + número) → retorno.
@@ -36,6 +37,8 @@ export function useBattleFx() {
   const { speed, chosen } = useFxSpeed();
   const timers = useRef<number[]>([]);
   const seq = useRef(0);
+  /** Palco 3D, quando está aberto (só a Caçada/PvE usa). Sem ele, tudo segue em 2D. */
+  const stage = useRef<StageControls | null>(null);
 
   useEffect(() => () => { timers.current.forEach(clearTimeout); }, []);
 
@@ -45,11 +48,15 @@ export function useBattleFx() {
   const play = useCallback((cues: FxCue[]): number => {
     const anim = speed !== "off";
     const k = timeScale(speed);
-    let end = 0;
-    cues.forEach((c, i) => {
-      const t0 = i * GAP_MS * k;
-      const impact = anim && c.actor ? t0 + WINDUP_MS * k : t0;
-      if (anim && c.actor) {
+    const in3d = anim && !!stage.current;
+    let end = 0, next = 0;
+    cues.forEach((c) => {
+      const t0 = next;
+      // No palco 3D o personagem atravessa a arena: cada investida precisa de mais tempo.
+      next += (in3d && c.actor ? ATTACK_MS : GAP_MS) * k;
+      const impact = anim && c.actor ? t0 + (in3d ? IMPACT_MS : WINDUP_MS) * k : t0;
+      if (in3d && c.actor) { const who = c.actor; later(t0, () => stage.current?.attack(who, k)); }
+      if (anim && c.actor && !in3d) {
         const ref = c.actor === "player" ? playerRef : enemyRef;
         const fn = c.actor === "player" ? animatePlayer : animateEnemy;
         // O herói fica à esquerda e o inimigo à direita: a investida vai em direção ao outro.
@@ -59,6 +66,8 @@ export function useBattleFx() {
       end = Math.max(end, impact + (anim && c.sprite ? fxDuration(c.sprite) * 1000 * k : 0));
       later(impact, () => {
         c.onImpact?.();
+        if (c.sprite === "ko") stage.current?.fall(c.target, k);
+        else if (c.shake) stage.current?.hit(c.target, k);
         const key = ++seq.current;
         if (c.float) {
           const f = { id: key, side: c.target, ...c.float };
@@ -70,7 +79,7 @@ export function useBattleFx() {
           setSprites((x) => [...x, s]);
           later(fxDuration(c.sprite) * 1000 * k + 50, () => setSprites((x) => x.filter((y) => y !== s)));
         }
-        if (anim && c.shake) {
+        if (anim && c.shake && !in3d) {
           const ref = c.target === "player" ? playerRef : enemyRef;
           const fn = c.target === "player" ? animatePlayer : animateEnemy;
           if (ref.current) fn(ref.current, { x: [0, -10, 10, -6, 6, 0] }, { duration: 0.35 * k });
@@ -80,5 +89,5 @@ export function useBattleFx() {
     return end;
   }, [speed, playerRef, enemyRef, animatePlayer, animateEnemy]);
 
-  return { play, playerRef, enemyRef, floats, sprites, speed, chosen };
+  return { play, stage, playerRef, enemyRef, floats, sprites, speed, chosen };
 }

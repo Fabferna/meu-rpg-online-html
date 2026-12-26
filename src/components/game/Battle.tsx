@@ -16,7 +16,7 @@ import Dungeons from "./Dungeons";
 import { ITEM_BY_ID } from "@/lib/game/items";
 import { gearAllowed, topDrops, type LootResult } from "@/lib/game/loot";
 import { pctText } from "./GearCard";
-import { REGION_OF_ENEMY, regionUnlocked } from "@/lib/game/regions";
+import { REGION_BY_ID, REGION_OF_ENEMY, regionUnlocked } from "@/lib/game/regions";
 import { post, RARITY_LABEL, RARITY_STYLE } from "./api";
 import { play } from "./sfx";
 import { Bar, Panel } from "./ui";
@@ -25,6 +25,10 @@ import { battleFxIds, fxFor, preloadFx } from "./fx/fxMap";
 import { FxSprite } from "./fx/FxSprite";
 import { FxToggle } from "./fx/FxToggle";
 import { useBattleFx, type FxCue, type FxFloat, type FxSpriteOn } from "./fx/useBattleFx";
+import { BattleStage } from "./battle3d/BattleStage";
+import { Toggle3D } from "./battle3d/Toggle3D";
+import { set3d, use3d } from "./battle3d/settings";
+import { artFamily } from "./battle3d/looks";
 import { POTION_IMAGE, POTION_KINDS, POTION_LABEL, POTIONS, type PotionKind } from "@/lib/game/vitals";
 
 /** Ação de cada poção (o servidor gasta a poção e aplica a Alquimia: combat.ts). */
@@ -42,6 +46,10 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
   const [mode, setMode] = useState<"hunt" | "dungeon">("hunt");
   const [potMenu, setPotMenu] = useState(false);
   const bfx = useBattleFx();
+  // Palco 3D: preferência do jogador e se falhou neste aparelho (aí ficam as imagens).
+  const want3d = use3d();
+  const [failed3d, setFailed3d] = useState(false);
+  const show3d = want3d && !failed3d;
   const enemyElement = battle ? ENEMY_BY_ID[battle.enemyId]?.element ?? null : null;
   const fxCtx = { enemyElement, race: state.character.race, petId: state.pet?.petId ?? null };
   const loadoutKey = state.character.loadout.eq.join(",");
@@ -229,6 +237,8 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
   }
 
   if (battle) {
+    // Luta decidida: trava os botões enquanto a queda é mostrada, até abrir o resultado.
+    const locked = busy || battle.enemy.hp <= 0 || battle.player.hp <= 0;
     const potQty = (k: PotionKind) => state.inventory.find((i) => i.itemId === POTIONS[k])?.qty ?? 0;
     const pot = POTION_KINDS.reduce((n, k) => n + potQty(k), 0);
     const last = battle.log.slice(-8).reverse();
@@ -237,6 +247,16 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
     // Pet ativo: aparece ao lado do herói e "pula" no turno em que agiu.
     const petDef = state.pet ? PET_BY_ID[state.pet.petId] : undefined;
     const petActed = battle.log.some((l) => l.turn === battle.turn && l.action === "pet");
+    const enemyImage = ENEMY_BY_ID[battle.enemyId]?.image ?? battle.enemy.image;
+    const heroFx: FighterFxProps = {
+      floats: bfx.floats.filter((f) => f.side === "player"), sprites: bfx.sprites.filter((f) => f.side === "player"),
+      pet: petDef && state.pet ? { name: petDef.name, image: petDef.image, level: state.pet.level, ability: PET_ABILITY[petDef.id]?.name, acted: petActed, turn: battle.turn } : undefined,
+      badges: [fx.pPoison ? `☠️ ${t("Veneno")} ${fx.pPoison}` : "", fx.pStun ? `💫 ${t("Atordoado")}` : "", fx.pStone ? `🪨 ${t("Pele de Pedra")} ${fx.pStone}` : ""],
+    };
+    const enemyFx: FighterFxProps = {
+      floats: bfx.floats.filter((f) => f.side === "enemy"), sprites: bfx.sprites.filter((f) => f.side === "enemy"),
+      badges: [fx.ePoison ? `☠️ ${t("Veneno")} ${fx.ePoison}` : "", fx.eStun ? `💫 ${t("Atordoado")}` : "", fx.eWeak ? `📉 ${t("Enfraquecido")}` : ""],
+    };
     return (
       <div className="space-y-3 pb-40 sm:space-y-4 sm:pb-0">
         {battle.dungeon && (
@@ -248,13 +268,16 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
             <span className="text-white/50">{t("Estágio {a}/{b}", { a: battle.dungeon.stage + 1, b: battle.dungeon.total })}{battle.dungeon.stage === battle.dungeon.total - 1 ? ` · ${t("Guardião!")}` : ""}</span>
           </div>
         )}
+        {show3d && (
+          <BattleStage hero={{ race: state.character.race, gender: state.character.gender, image: state.character.portrait }} enemy={{ id: battle.enemyId, image: enemyImage, boss: battle.enemy.boss }}
+            fightKey={`${battle.enemyId}-${battle.dungeon?.stage ?? 0}`} background={(REGION_OF_ENEMY[artFamily(battle.enemyId)] ?? REGION_BY_ID[state.character.region])?.image}
+            still={bfx.speed === "off"} controls={bfx.stage} onFail={() => setFailed3d(true)}
+            left={<FighterFx {...heroFx} stage="left" />} right={<FighterFx {...enemyFx} stage="right" />} />
+        )}
         <div className="grid grid-cols-2 gap-3 sm:gap-6">
-          <Fighter refEl={bfx.playerRef} name={state.character.name} image={state.character.portrait} hp={battle.player.hp} max={battle.player.maxHp} floats={bfx.floats.filter((f) => f.side === "player")} sprites={bfx.sprites.filter((f) => f.side === "player")}
-            mp={battle.player.mp} maxMp={battle.player.maxMp} sp={battle.player.sp} maxSp={battle.player.maxSp}
-            pet={petDef && state.pet ? { name: petDef.name, image: petDef.image, level: state.pet.level, ability: PET_ABILITY[petDef.id]?.name, acted: petActed, turn: battle.turn } : undefined}
-            badges={[fx.pPoison ? `☠️ ${t("Veneno")} ${fx.pPoison}` : "", fx.pStun ? `💫 ${t("Atordoado")}` : "", fx.pStone ? `🪨 ${t("Pele de Pedra")} ${fx.pStone}` : ""]} />
-          <Fighter refEl={bfx.enemyRef} sprites={bfx.sprites.filter((f) => f.side === "enemy")} name={battle.lvl ? `${t(battle.enemy.name)} · ${t("Nv. {n}", { n: battle.lvl })}` : t(battle.enemy.name)} image={ENEMY_BY_ID[battle.enemyId]?.image ?? battle.enemy.image} hp={battle.enemy.hp} max={battle.enemy.maxHp} boss={battle.enemy.boss} floats={bfx.floats.filter((f) => f.side === "enemy")}
-            badges={[fx.ePoison ? `☠️ ${t("Veneno")} ${fx.ePoison}` : "", fx.eStun ? `💫 ${t("Atordoado")}` : "", fx.eWeak ? `📉 ${t("Enfraquecido")}` : ""]} />
+          <Fighter refEl={bfx.playerRef} name={state.character.name} image={state.character.portrait} hp={battle.player.hp} max={battle.player.maxHp} hideImage={show3d} {...heroFx}
+            mp={battle.player.mp} maxMp={battle.player.maxMp} sp={battle.player.sp} maxSp={battle.player.maxSp} />
+          <Fighter refEl={bfx.enemyRef} name={battle.lvl ? `${t(battle.enemy.name)} · ${t("Nv. {n}", { n: battle.lvl })}` : t(battle.enemy.name)} image={enemyImage} hp={battle.enemy.hp} max={battle.enemy.maxHp} boss={battle.enemy.boss} hideImage={show3d} {...enemyFx} />
         </div>
         {/* Celular: ações fixas no rodapé, sempre ao alcance do polegar. */}
         <div className="fixed inset-x-0 bottom-0 z-40 space-y-1.5 rounded-t-2xl border-t border-white/10 bg-ink/95 p-2 shadow-[0_-8px_24px_#0008] backdrop-blur sm:static sm:z-auto sm:rounded-xl sm:border sm:bg-panel/60 sm:p-4 sm:shadow-none"
@@ -270,7 +293,7 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
                 const have = (cost.res === "mp" ? battle.player.mp ?? battle.player.maxMp : battle.player.sp ?? battle.player.maxSp) ?? 999;
                 const short = have < cost.amount;
                 return (
-                  <motion.button key={id} whileTap={{ scale: 0.94 }} onClick={() => act(`s${i}` as PlayerAction)} disabled={busy || cd > 0 || short} title={t(sk.description)}
+                  <motion.button key={id} whileTap={{ scale: 0.94 }} onClick={() => act(`s${i}` as PlayerAction)} disabled={locked || cd > 0 || short} title={t(sk.description)}
                     className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg bg-gradient-to-r from-arcane/80 to-fuchsia-700/70 px-2 py-1.5 text-left font-display text-xs transition hover:brightness-110 disabled:opacity-40 sm:gap-2 sm:px-3 sm:text-sm">
                     <Image src={sk.icon} alt="" width={28} height={28} className="shrink-0 rounded" />
                     <span className="min-w-0 leading-tight">
@@ -286,15 +309,15 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
             </div>
           )}
           <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-            <ActBtn disabled={busy} onClick={() => act("attack")} label={t("⚔️ Atacar")} />
-            <ActBtn disabled={busy} onClick={() => act("defend")} label={t("🛡️ Defender")} />
-            <ActBtn disabled={busy || !pot} onClick={() => setPotMenu((v) => !v)} label={t("🧪 Poção ({n})", { n: pot })} />
-            <ActBtn disabled={busy} onClick={flee} label={t("🏃 Fugir")} muted />
+            <ActBtn disabled={locked} onClick={() => act("attack")} label={t("⚔️ Atacar")} />
+            <ActBtn disabled={locked} onClick={() => act("defend")} label={t("🛡️ Defender")} />
+            <ActBtn disabled={locked || !pot} onClick={() => setPotMenu((v) => !v)} label={t("🧪 Poção ({n})", { n: pot })} />
+            <ActBtn disabled={locked} onClick={flee} label={t("🏃 Fugir")} muted />
           </div>
           {potMenu && pot > 0 && (
             <div className="grid grid-cols-3 gap-1.5 sm:gap-2" role="group" aria-label={t("Escolha a poção")}>
               {POTION_KINDS.map((k) => (
-                <button key={k} disabled={busy || !potQty(k)} onClick={() => { setPotMenu(false); act(POTION_ACT[k]); }}
+                <button key={k} disabled={locked || !potQty(k)} onClick={() => { setPotMenu(false); act(POTION_ACT[k]); }}
                   className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs ring-1 ring-white/10 transition hover:brightness-110 disabled:opacity-40 sm:text-sm ${POTION_BG[k]}`}>
                   <Image src={POTION_IMAGE[k]} alt="" width={24} height={24} className="shrink-0" />
                   <span>{t(POTION_LABEL[k])} ({potQty(k)})</span>
@@ -305,7 +328,7 @@ export default function Battle({ ctx }: { ctx: GameCtx }) {
           {fx.pStun ? <p className="text-center text-[11px] text-sky-300">{t("💫 Você está atordoado: a próxima ação será perdida (a poção não é gasta).")}</p> : null}
         </div>
         <Panel className="p-3 text-sm sm:p-4">
-          <div className="mb-2 flex items-center justify-between gap-2"><p className="font-display text-gold">{t("Turno {n}", { n: battle.turn })}</p><FxToggle speed={bfx.speed} /></div>
+          <div className="mb-2 flex items-center justify-between gap-2"><p className="font-display text-gold">{t("Turno {n}", { n: battle.turn })}</p><div className="flex gap-1.5"><Toggle3D on={want3d} failed={want3d && failed3d} onToggle={() => { if (want3d && failed3d) setFailed3d(false); else set3d(!want3d); }} /><FxToggle speed={bfx.speed} /></div></div>
           <ul className="max-h-36 space-y-1 overflow-y-auto pr-1 text-white/70 sm:max-h-none" aria-live="polite">
             {last.map((l, i) => (
               <li key={`${l.turn}-${i}`} className={l.action === "pet" ? "text-orange-200" : undefined}>{describe(t, l, state.character.name, t(battle.enemy.name))}</li>
@@ -498,35 +521,61 @@ function LootList({ loot, onBag }: { loot: LootResult[]; onBag: () => void }) {
   );
 }
 
-function Fighter(props: { refEl: React.Ref<HTMLDivElement>; name: string; image: string; hp: number; max: number; boss?: boolean; floats: FxFloat[]; sprites?: FxSpriteOn[]; badges?: string[];
+type FighterFxProps = {
+  floats: FxFloat[]; sprites?: FxSpriteOn[]; badges?: string[];
+  pet?: { name: string; image: string; level: number; ability?: string; acted: boolean; turn: number };
+};
+
+/** Camadas sobre o lutador (estados, pet, efeitos e números), iguais na imagem 2D e no palco 3D. */
+function FighterFx({ floats, sprites, badges, pet, stage }: FighterFxProps & { stage?: "left" | "right" }) {
+  const t = useT();
+  const fx = sprites?.map((s) => <FxSprite key={s.key} id={s.id} scale={s.scale} />);
+  const numbers = (
+    <AnimatePresence>
+      {floats.map((f) => (
+        <motion.span key={f.id} initial={{ y: 0, opacity: 1, scale: 0.6 }} animate={{ y: -60, opacity: 0, scale: 1.2 }} exit={{ opacity: 0 }} transition={{ duration: 1.1 }}
+          className={`pointer-events-none absolute inset-x-0 z-20 text-center font-display text-2xl font-black drop-shadow-[0_2px_4px_#000] ${stage ? "top-[35%]" : "top-1/2"} ${f.color}`}>
+          {f.text}
+        </motion.span>
+      ))}
+    </AnimatePresence>
+  );
+  return (
+    <>
+      <div className="absolute left-1 top-1 flex flex-col gap-1 sm:left-2 sm:top-2">
+        {badges?.filter(Boolean).map((b) => <span key={b} className="rounded bg-black/70 px-1.5 py-0.5 text-[10px] sm:px-2 sm:text-[11px]">{b}</span>)}
+      </div>
+      {pet && (
+        <motion.div key={pet.acted ? `act-${pet.turn}` : "idle"} title={`${t(pet.name)} · ${t("Nv.")} ${pet.level}`}
+          initial={pet.acted ? { y: 0, scale: 1 } : false} animate={pet.acted ? { y: [0, -14, 0], scale: [1, 1.18, 1] } : {}} transition={{ duration: 0.5 }}
+          className={`absolute bottom-1 h-12 w-12 overflow-hidden rounded-full bg-black/60 ring-2 sm:bottom-2 ${stage ? "left-1 sm:left-2 sm:h-16 sm:w-16" : "right-1 sm:right-2 sm:h-20 sm:w-20"} ${pet.acted ? "ring-orange-300 shadow-[0_0_16px_#fdba74]" : "ring-gold/60"}`}>
+          <Image src={pet.image} alt={t(pet.name)} fill sizes="80px" className="object-cover" />
+        </motion.div>
+      )}
+      {/* No palco o efeito segue a posição do personagem (--fighter-shift) num quadrado central, para não invadir o outro lado. */}
+      {stage
+        ? <div className="absolute inset-0" style={{ transform: `translateX(calc(var(--fighter-shift, 0px) * ${stage === "left" ? 1 : -1}))` }}>
+            <div className="absolute inset-x-0 top-[55%] mx-auto aspect-square max-w-72 -translate-y-1/2">{fx}</div>{numbers}
+          </div>
+        : <>{fx}{numbers}</>}
+    </>
+  );
+}
+
+function Fighter(props: FighterFxProps & { refEl: React.Ref<HTMLDivElement>; name: string; image: string; hp: number; max: number; boss?: boolean;
   mp?: number; maxMp?: number; sp?: number; maxSp?: number;
-  pet?: { name: string; image: string; level: number; ability?: string; acted: boolean; turn: number } }) {
+  /** Com o palco 3D aberto, o cartão mostra só nome e barras. */
+  hideImage?: boolean }) {
   const t = useT();
   const pet = props.pet;
   return (
     <div ref={props.refEl} className={`panel relative overflow-hidden p-2 sm:p-3 ${props.boss ? "ring-2 ring-ember/70" : ""}`}>
-      <div className="relative aspect-[4/3] overflow-hidden rounded-lg sm:aspect-square">
-        <Image src={props.image} alt="" fill sizes="(max-width: 640px) 50vw, 400px" className={`object-cover ${props.hp <= 0 ? "grayscale" : ""}`} />
-        <div className="absolute left-1 top-1 flex flex-col gap-1 sm:left-2 sm:top-2">
-          {props.badges?.filter(Boolean).map((b) => <span key={b} className="rounded bg-black/70 px-1.5 py-0.5 text-[10px] sm:px-2 sm:text-[11px]">{b}</span>)}
+      {!props.hideImage && (
+        <div className="relative aspect-[4/3] overflow-hidden rounded-lg sm:aspect-square">
+          <Image src={props.image} alt="" fill sizes="(max-width: 640px) 50vw, 400px" className={`object-cover ${props.hp <= 0 ? "grayscale" : ""}`} />
+          <FighterFx floats={props.floats} sprites={props.sprites} badges={props.badges} pet={pet} />
         </div>
-        {pet && (
-          <motion.div key={pet.acted ? `act-${pet.turn}` : "idle"} title={`${t(pet.name)} · ${t("Nv.")} ${pet.level}`}
-            initial={pet.acted ? { y: 0, scale: 1 } : false} animate={pet.acted ? { y: [0, -14, 0], scale: [1, 1.18, 1] } : {}} transition={{ duration: 0.5 }}
-            className={`absolute bottom-1 right-1 h-12 w-12 overflow-hidden rounded-full bg-black/60 ring-2 sm:bottom-2 sm:right-2 sm:h-20 sm:w-20 ${pet.acted ? "ring-orange-300 shadow-[0_0_16px_#fdba74]" : "ring-gold/60"}`}>
-            <Image src={pet.image} alt={t(pet.name)} fill sizes="80px" className="object-cover" />
-          </motion.div>
-        )}
-        {props.sprites?.map((s) => <FxSprite key={s.key} id={s.id} scale={s.scale} />)}
-        <AnimatePresence>
-          {props.floats.map((f) => (
-            <motion.span key={f.id} initial={{ y: 0, opacity: 1, scale: 0.6 }} animate={{ y: -60, opacity: 0, scale: 1.2 }} exit={{ opacity: 0 }} transition={{ duration: 1.1 }}
-              className={`pointer-events-none absolute inset-x-0 top-1/2 z-20 text-center font-display text-2xl font-black drop-shadow-[0_2px_4px_#000] ${f.color}`}>
-              {f.text}
-            </motion.span>
-          ))}
-        </AnimatePresence>
-      </div>
+      )}
       <p className="mt-1.5 truncate font-display text-xs sm:mt-2 sm:text-sm">{props.name}</p>
       {pet && <p className="truncate text-[10px] text-orange-200/90 sm:text-[11px]">🐾 {t(pet.name)} · {t("Nv.")} {pet.level}{pet.ability ? <span className="hidden text-white/50 sm:inline"> · {t(pet.ability)}</span> : null}</p>}
       <Bar value={props.hp} max={props.max} color="bg-life" label={t("Vida")} />

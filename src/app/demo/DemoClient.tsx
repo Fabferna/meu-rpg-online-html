@@ -20,7 +20,7 @@ export default function DemoClient() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-gradient-to-r from-arcane/80 to-ember/70 px-3 py-1.5 text-center text-xs sm:py-2 sm:text-sm">
-        <span>👀 <b>{t("Modo demonstração")}</b><span className="hidden sm:inline">: {t("navegue pelas telas à vontade. As ações estão desativadas.")}</span></span>
+        <span>👀 <b>{t("Modo demonstração")}</b><span className="hidden sm:inline">: {t("navegue pelas telas e experimente a Caçada. As outras ações estão desativadas.")}</span></span>
         <Link href="/login?modo=registro" className="inline-flex min-h-11 items-center underline">{t("Crie sua conta para jogar de verdade")}</Link>
         {scene === "criar" && <span className="inline-flex"><LanguageSwitcher compact /></span>}
       </div>

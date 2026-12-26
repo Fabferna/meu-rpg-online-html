@@ -1607,7 +1607,6 @@
 "item!": "物品！",
 "na Guerra da semana passada!": "（上周公会战）！",
 "na semana passada. Você ajudou com {n} de dano!": "（上周）。你贡献了 {n} 点伤害！",
-"navegue pelas telas à vontade. As ações estão desativadas.": "随意浏览各个界面。操作已禁用。",
 "nome do herói, progresso, itens, moedas, histórico de batalhas e de compras.": "英雄名、进度、物品、货币、战斗记录和购买记录。",
 "organizada por {x}": "由 {x} 组织",
 "ou continue com": "或使用以下方式继续",
@@ -2052,5 +2051,11 @@
 "Restaura 20% da stamina; mais com Alquimia.": "恢复 20% 耐力；炼金术可提升。",
 "Para quem vive de magia.": "为魔法爱好者准备。",
 "Você luta com o que tem agora e sai com o que sobrar:": "你以当前状态出战，战后保留剩余数值：",
-"Vida muito baixa para desafiar: descanse ou use uma poção.": "生命过低，无法挑战：请休息或使用药水。"
+"Vida muito baixa para desafiar: descanse ou use uma poção.": "生命过低，无法挑战：请休息或使用药水。",
+"navegue pelas telas e experimente a Caçada. As outras ações estão desativadas.": "随意浏览各个界面，并可试玩狩猎。其他操作已停用。",
+"Batalha em 3D": "3D战斗",
+"Desligado": "关闭",
+"Ligado": "开启",
+"Indisponível": "不可用",
+"Este aparelho não conseguiu abrir o 3D. Toque para tentar de novo.": "此设备无法打开3D。点击重试。"
 }

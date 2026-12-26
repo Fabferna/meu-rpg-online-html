@@ -1607,7 +1607,6 @@
 "item!": "item!",
 "na Guerra da semana passada!": "in last week's War!",
 "na semana passada. Você ajudou com {n} de dano!": "last week. You helped with {n} damage!",
-"navegue pelas telas à vontade. As ações estão desativadas.": "browse the screens freely. Actions are disabled.",
 "nome do herói, progresso, itens, moedas, histórico de batalhas e de compras.": "hero name, progress, items, currencies, battle and purchase history.",
 "organizada por {x}": "organized by {x}",
 "ou continue com": "or continue with",
@@ -2052,5 +2051,11 @@
 "Restaura 20% da stamina; mais com Alquimia.": "Restores 20% of stamina; more with Alchemy.",
 "Para quem vive de magia.": "For those who live by magic.",
 "Você luta com o que tem agora e sai com o que sobrar:": "You fight with what you have now and leave with what's left:",
-"Vida muito baixa para desafiar: descanse ou use uma poção.": "Health too low to challenge: rest or drink a potion."
+"Vida muito baixa para desafiar: descanse ou use uma poção.": "Health too low to challenge: rest or drink a potion.",
+"navegue pelas telas e experimente a Caçada. As outras ações estão desativadas.": "explore the screens and try a Hunt. Other actions are disabled.",
+"Batalha em 3D": "3D battle",
+"Desligado": "Off",
+"Ligado": "On",
+"Indisponível": "Unavailable",
+"Este aparelho não conseguiu abrir o 3D. Toque para tentar de novo.": "This device could not open 3D. Tap to try again."
 }
